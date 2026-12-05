@@ -2546,7 +2546,7 @@
 			)
 			(embedded_fonts no)
 		)
-		(symbol "Device:RotaryEncoder_Switch"
+		(symbol "Flori_Electromechanical:RotaryEncoder_Switch_MP_CommonC"
 			(pin_names
 				(offset 0.254)
 				(hide yes)
@@ -2557,7 +2557,7 @@
 			(in_pos_files yes)
 			(duplicate_pin_numbers_are_jumpers no)
 			(property "Reference" "SW"
-				(at 0 6.604 0)
+				(at 0 10.16 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -2566,8 +2566,8 @@
 					)
 				)
 			)
-			(property "Value" "RotaryEncoder_Switch"
-				(at 0 -6.604 0)
+			(property "Value" "RotaryEncoder_Switch_MP_CommonC"
+				(at 0 7.62 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(effects
@@ -2588,7 +2588,7 @@
 				)
 			)
 			(property "Datasheet" ""
-				(at 0 6.604 0)
+				(at 0 -12.7 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -2598,8 +2598,8 @@
 					)
 				)
 			)
-			(property "Description" "Rotary encoder, dual channel, incremental quadrate outputs, with switch"
-				(at 0 0 0)
+			(property "Description" "Rotary encoder, dual channel, incremental quadrature outputs, push switch connected to encoder common terminal C, with MP pins"
+				(at 0 -15.24 0)
 				(show_name no)
 				(do_not_autoplace no)
 				(hide yes)
@@ -2631,10 +2631,10 @@
 					)
 				)
 			)
-			(symbol "RotaryEncoder_Switch_0_1"
+			(symbol "RotaryEncoder_Switch_MP_CommonC_0_1"
 				(rectangle
-					(start -5.08 5.08)
-					(end 5.08 -5.08)
+					(start -5.08 6.35)
+					(end 5.08 -6.35)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -2645,7 +2645,7 @@
 				)
 				(polyline
 					(pts
-						(xy -5.08 2.54) (xy -3.81 2.54) (xy -3.81 2.032)
+						(xy -5.08 3.81) (xy -1.016 3.81) (xy -1.016 3.302)
 					)
 					(stroke
 						(width 0)
@@ -2657,7 +2657,7 @@
 				)
 				(polyline
 					(pts
-						(xy -5.08 0) (xy -3.81 0) (xy -3.81 -1.016) (xy -3.302 -2.032)
+						(xy -5.08 -1.27) (xy -1.016 -1.27) (xy -1.016 -2.286) (xy -0.508 -3.302)
 					)
 					(stroke
 						(width 0)
@@ -2669,19 +2669,7 @@
 				)
 				(polyline
 					(pts
-						(xy -5.08 -2.54) (xy -3.81 -2.54) (xy -3.81 -2.032)
-					)
-					(stroke
-						(width 0)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy -4.318 0) (xy -3.81 0) (xy -3.81 1.016) (xy -3.302 2.032)
+						(xy -5.08 -3.81) (xy -1.016 -3.81) (xy -1.016 -3.302)
 					)
 					(stroke
 						(width 0)
@@ -2692,7 +2680,53 @@
 					)
 				)
 				(circle
-					(center -3.81 0)
+					(center -4.064 1.27)
+					(radius 0.127)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -3.048 1.778) (xy -3.048 2.159)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -2.032 1.778) (xy -4.064 1.778)
+					)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center -2.032 1.27)
+					(radius 0.127)
+					(stroke
+						(width 0.254)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(circle
+					(center -1.016 -1.27)
 					(radius 0.254)
 					(stroke
 						(width 0)
@@ -2704,7 +2738,19 @@
 				)
 				(polyline
 					(pts
-						(xy -0.635 -1.778) (xy -0.635 1.778)
+						(xy -1.016 -1.27) (xy -1.016 1.27) (xy -1.016 2.286) (xy -0.508 3.302)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy 2.159 -3.048) (xy 2.159 0.508)
 					)
 					(stroke
 						(width 0.254)
@@ -2715,7 +2761,7 @@
 					)
 				)
 				(circle
-					(center -0.381 0)
+					(center 2.413 -1.27)
 					(radius 1.905)
 					(stroke
 						(width 0.254)
@@ -2727,7 +2773,7 @@
 				)
 				(polyline
 					(pts
-						(xy -0.381 -1.778) (xy -0.381 1.778)
+						(xy 2.413 -3.048) (xy 2.413 0.508)
 					)
 					(stroke
 						(width 0.254)
@@ -2738,9 +2784,9 @@
 					)
 				)
 				(arc
-					(start -0.381 -2.794)
-					(mid -3.0988 -0.0635)
-					(end -0.381 2.667)
+					(start 2.413 -4.064)
+					(mid -0.3048 -1.3335)
+					(end 2.413 1.397)
 					(stroke
 						(width 0.254)
 						(type default)
@@ -2751,19 +2797,7 @@
 				)
 				(polyline
 					(pts
-						(xy -0.127 1.778) (xy -0.127 -1.778)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 0.254 2.921) (xy -0.508 2.667) (xy 0.127 2.286)
+						(xy 2.667 0.508) (xy 2.667 -3.048)
 					)
 					(stroke
 						(width 0.254)
@@ -2775,7 +2809,7 @@
 				)
 				(polyline
 					(pts
-						(xy 0.254 -3.048) (xy -0.508 -2.794) (xy 0.127 -2.413)
+						(xy 3.048 1.651) (xy 2.286 1.397) (xy 2.921 1.016)
 					)
 					(stroke
 						(width 0.254)
@@ -2787,65 +2821,7 @@
 				)
 				(polyline
 					(pts
-						(xy 3.81 1.016) (xy 3.81 -1.016)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 3.81 0) (xy 3.429 0)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(circle
-					(center 4.318 1.016)
-					(radius 0.127)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(circle
-					(center 4.318 -1.016)
-					(radius 0.127)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 5.08 2.54) (xy 4.318 2.54) (xy 4.318 1.016)
-					)
-					(stroke
-						(width 0.254)
-						(type default)
-					)
-					(fill
-						(type none)
-					)
-				)
-				(polyline
-					(pts
-						(xy 5.08 -2.54) (xy 4.318 -2.54) (xy 4.318 -1.016)
+						(xy 3.048 -4.318) (xy 2.286 -4.064) (xy 2.921 -3.683)
 					)
 					(stroke
 						(width 0.254)
@@ -2856,9 +2832,33 @@
 					)
 				)
 			)
-			(symbol "RotaryEncoder_Switch_1_1"
+			(symbol "RotaryEncoder_Switch_MP_CommonC_1_1"
+				(polyline
+					(pts
+						(xy -5.08 1.27) (xy -4.064 1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
+				(polyline
+					(pts
+						(xy -2.032 1.27) (xy -1.016 1.27)
+					)
+					(stroke
+						(width 0)
+						(type default)
+					)
+					(fill
+						(type none)
+					)
+				)
 				(pin passive line
-					(at -7.62 2.54 0)
+					(at -7.62 3.81 0)
 					(length 2.54)
 					(name "A"
 						(effects
@@ -2876,7 +2876,7 @@
 					)
 				)
 				(pin passive line
-					(at -7.62 -2.54 0)
+					(at -7.62 -3.81 0)
 					(length 2.54)
 					(name "B"
 						(effects
@@ -2894,7 +2894,7 @@
 					)
 				)
 				(pin passive line
-					(at -7.62 0 0)
+					(at -7.62 -1.27 0)
 					(length 2.54)
 					(name "C"
 						(effects
@@ -2912,16 +2912,16 @@
 					)
 				)
 				(pin passive line
-					(at 7.62 2.54 180)
+					(at 0 -8.89 90)
 					(length 2.54)
-					(name "S1"
+					(name "MP"
 						(effects
 							(font
 								(size 1.27 1.27)
 							)
 						)
 					)
-					(number "S1"
+					(number "MP"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -2930,16 +2930,16 @@
 					)
 				)
 				(pin passive line
-					(at 7.62 -2.54 180)
+					(at -7.62 1.27 0)
 					(length 2.54)
-					(name "S2"
+					(name "S"
 						(effects
 							(font
 								(size 1.27 1.27)
 							)
 						)
 					)
-					(number "S2"
+					(number "S"
 						(effects
 							(font
 								(size 1.27 1.27)
@@ -5247,7 +5247,7 @@
 		(uuid "096da3e6-202d-4ad2-af03-5c13e9161862")
 	)
 	(junction
-		(at 34.29 114.3)
+		(at 50.8 113.03)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "0a33dee2-82a2-4c91-9c2c-ff39624de7e4")
@@ -5361,7 +5361,7 @@
 		(uuid "3477b31a-da26-41d7-91ea-4a9ffc1b6e31")
 	)
 	(junction
-		(at 49.53 119.38)
+		(at 66.04 120.65)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "365b648f-5476-4d31-95ab-02e8910e346d")
@@ -5443,6 +5443,12 @@
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "715cdc8f-6302-4a3b-a2f4-7c1435b4f06c")
+	)
+	(junction
+		(at 29.21 115.57)
+		(diameter 0)
+		(color 0 0 0 0)
+		(uuid "73267b59-2da1-4660-965d-f053706d3130")
 	)
 	(junction
 		(at 34.29 20.32)
@@ -5577,12 +5583,6 @@
 		(uuid "a6c38697-7b43-41f6-88a3-5e849fd5eee6")
 	)
 	(junction
-		(at 68.58 119.38)
-		(diameter 0)
-		(color 0 0 0 0)
-		(uuid "a6d0cbff-fb06-4b30-a607-e1531424c6b1")
-	)
-	(junction
 		(at 107.95 173.99)
 		(diameter 0)
 		(color 0 0 0 0)
@@ -5601,13 +5601,13 @@
 		(uuid "ab57579f-a8b0-4d6e-a853-3bc2792c6f79")
 	)
 	(junction
-		(at 33.02 119.38)
+		(at 49.53 120.65)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "aeb7c1ab-ec66-4ecb-b34a-35daa5ff9e51")
 	)
 	(junction
-		(at 127 34.29)
+		(at 127 27.94)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "aeec8062-2640-4831-b6d8-63f872c6a1dd")
@@ -5691,7 +5691,7 @@
 		(uuid "d70b375c-e8a3-44e2-98ce-a2b98324d382")
 	)
 	(junction
-		(at 119.38 40.64)
+		(at 119.38 34.29)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "d7d8f8e0-fd69-4c03-b01b-7aa22b1aea7a")
@@ -5769,7 +5769,7 @@
 		(uuid "f45d4ba8-095d-4601-8e13-4632aa22b5f4")
 	)
 	(junction
-		(at 49.53 114.3)
+		(at 66.04 113.03)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "f83eda30-a852-4693-937a-18830f26e6a4")
@@ -6000,7 +6000,7 @@
 	)
 	(wire
 		(pts
-			(xy 119.38 34.29) (xy 119.38 40.64)
+			(xy 119.38 27.94) (xy 119.38 34.29)
 		)
 		(stroke
 			(width 0)
@@ -6060,16 +6060,6 @@
 	)
 	(wire
 		(pts
-			(xy 66.04 114.3) (xy 72.39 114.3)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "28b4c0e1-d938-45c0-b971-6e3fb7f4fe62")
-	)
-	(wire
-		(pts
 			(xy 24.13 54.61) (xy 34.29 54.61)
 		)
 		(stroke
@@ -6080,7 +6070,7 @@
 	)
 	(wire
 		(pts
-			(xy 31.75 114.3) (xy 34.29 114.3)
+			(xy 48.26 113.03) (xy 50.8 113.03)
 		)
 		(stroke
 			(width 0)
@@ -6100,7 +6090,7 @@
 	)
 	(wire
 		(pts
-			(xy 34.29 114.3) (xy 49.53 114.3)
+			(xy 50.8 113.03) (xy 66.04 113.03)
 		)
 		(stroke
 			(width 0)
@@ -6287,16 +6277,6 @@
 			(type default)
 		)
 		(uuid "3ed75321-fb57-4865-9801-b1a10c8a0d37")
-	)
-	(wire
-		(pts
-			(xy 73.66 129.54) (xy 68.58 129.54)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "3f0ff199-52d7-40bd-981a-3fce289fd7fd")
 	)
 	(wire
 		(pts
@@ -6500,7 +6480,7 @@
 	)
 	(wire
 		(pts
-			(xy 33.02 129.54) (xy 33.02 127)
+			(xy 49.53 130.81) (xy 49.53 128.27)
 		)
 		(stroke
 			(width 0)
@@ -6520,7 +6500,7 @@
 	)
 	(wire
 		(pts
-			(xy 71.12 119.38) (xy 68.58 119.38)
+			(xy 26.67 115.57) (xy 29.21 115.57)
 		)
 		(stroke
 			(width 0)
@@ -6530,7 +6510,7 @@
 	)
 	(wire
 		(pts
-			(xy 127 45.72) (xy 127 48.26)
+			(xy 127 39.37) (xy 127 41.91)
 		)
 		(stroke
 			(width 0)
@@ -6550,7 +6530,7 @@
 	)
 	(wire
 		(pts
-			(xy 127 48.26) (xy 146.05 48.26)
+			(xy 127 41.91) (xy 146.05 41.91)
 		)
 		(stroke
 			(width 0)
@@ -6710,7 +6690,7 @@
 	)
 	(wire
 		(pts
-			(xy 40.64 116.84) (xy 50.8 116.84)
+			(xy 57.15 118.11) (xy 67.31 118.11)
 		)
 		(stroke
 			(width 0)
@@ -6760,6 +6740,16 @@
 	)
 	(wire
 		(pts
+			(xy 29.21 115.57) (xy 67.31 115.57)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "7f77b5bc-6af0-47d7-8a6b-02866ad4592e")
+	)
+	(wire
+		(pts
 			(xy 44.45 43.18) (xy 54.61 43.18)
 		)
 		(stroke
@@ -6770,7 +6760,7 @@
 	)
 	(wire
 		(pts
-			(xy 127 31.75) (xy 127 34.29)
+			(xy 127 25.4) (xy 127 27.94)
 		)
 		(stroke
 			(width 0)
@@ -6930,7 +6920,7 @@
 	)
 	(wire
 		(pts
-			(xy 38.1 129.54) (xy 33.02 129.54)
+			(xy 54.61 130.81) (xy 49.53 130.81)
 		)
 		(stroke
 			(width 0)
@@ -7160,16 +7150,6 @@
 	)
 	(wire
 		(pts
-			(xy 68.58 129.54) (xy 68.58 127)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "ce9574b6-a4d6-4203-9eab-e15ee00ab30d")
-	)
-	(wire
-		(pts
 			(xy 44.45 66.04) (xy 54.61 66.04)
 		)
 		(stroke
@@ -7210,7 +7190,7 @@
 	)
 	(wire
 		(pts
-			(xy 49.53 114.3) (xy 50.8 114.3)
+			(xy 66.04 113.03) (xy 67.31 113.03)
 		)
 		(stroke
 			(width 0)
@@ -7260,7 +7240,7 @@
 	)
 	(wire
 		(pts
-			(xy 33.02 119.38) (xy 49.53 119.38)
+			(xy 49.53 120.65) (xy 66.04 120.65)
 		)
 		(stroke
 			(width 0)
@@ -7280,16 +7260,6 @@
 	)
 	(wire
 		(pts
-			(xy 68.58 119.38) (xy 66.04 119.38)
-		)
-		(stroke
-			(width 0)
-			(type default)
-		)
-		(uuid "d9ba9345-e85d-4f21-a4d9-b5b1b8cb6b3f")
-	)
-	(wire
-		(pts
 			(xy 34.29 161.29) (xy 31.75 161.29)
 		)
 		(stroke
@@ -7300,7 +7270,7 @@
 	)
 	(wire
 		(pts
-			(xy 49.53 119.38) (xy 50.8 119.38)
+			(xy 66.04 120.65) (xy 67.31 120.65)
 		)
 		(stroke
 			(width 0)
@@ -7350,7 +7320,7 @@
 	)
 	(wire
 		(pts
-			(xy 31.75 119.38) (xy 33.02 119.38)
+			(xy 48.26 120.65) (xy 49.53 120.65)
 		)
 		(stroke
 			(width 0)
@@ -7420,7 +7390,7 @@
 	)
 	(wire
 		(pts
-			(xy 127 34.29) (xy 127 35.56)
+			(xy 127 27.94) (xy 127 29.21)
 		)
 		(stroke
 			(width 0)
@@ -7500,7 +7470,7 @@
 	)
 	(global_label "LCDRST"
 		(shape input)
-		(at 146.05 58.42 180)
+		(at 146.05 52.07 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7510,7 +7480,7 @@
 		)
 		(uuid "06128077-0a35-4f71-812d-1b2b7e6965ff")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 136.0496 58.42 0)
+			(at 136.0496 52.07 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7524,7 +7494,7 @@
 	)
 	(global_label "LCDBL"
 		(shape input)
-		(at 111.76 40.64 180)
+		(at 111.76 34.29 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7534,7 +7504,7 @@
 		)
 		(uuid "0716aefc-c36c-42f4-99be-661863f928b1")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 102.9086 40.64 0)
+			(at 102.9086 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7548,7 +7518,7 @@
 	)
 	(global_label "LCDSCK"
 		(shape input)
-		(at 146.05 50.8 180)
+		(at 146.05 44.45 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7558,7 +7528,7 @@
 		)
 		(uuid "093890d8-86f6-4d0c-9f8e-e1d6282b5566")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 135.7472 50.8 0)
+			(at 135.7472 44.45 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7596,7 +7566,7 @@
 	)
 	(global_label "SDCS"
 		(shape input)
-		(at 146.05 71.12 180)
+		(at 146.05 76.2 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7606,7 +7576,7 @@
 		)
 		(uuid "149b4df4-1b90-4090-93f3-e7a02e151569")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 138.1058 71.12 0)
+			(at 138.1058 76.2 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7668,7 +7638,7 @@
 	)
 	(global_label "LCDSCK"
 		(shape input)
-		(at 146.05 43.18 180)
+		(at 146.05 36.83 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7678,7 +7648,7 @@
 		)
 		(uuid "1ec87053-18da-4180-a41b-93551afc8afa")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 135.7472 43.18 0)
+			(at 135.7472 36.83 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7740,7 +7710,7 @@
 	)
 	(global_label "TPIRQ"
 		(shape input)
-		(at 146.05 33.02 180)
+		(at 146.05 26.67 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7750,7 +7720,7 @@
 		)
 		(uuid "2bb37789-d33a-405d-9d3d-ef5b81eeb840")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 137.6219 33.02 0)
+			(at 137.6219 26.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7812,7 +7782,7 @@
 	)
 	(global_label "SDSCK"
 		(shape input)
-		(at 146.05 78.74 180)
+		(at 146.05 83.82 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7822,7 +7792,7 @@
 		)
 		(uuid "38c7e8c4-ae0a-47b0-b561-c841cf7b5506")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 136.8358 78.74 0)
+			(at 136.8358 83.82 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7860,7 +7830,7 @@
 	)
 	(global_label "SDMISO"
 		(shape input)
-		(at 146.05 76.2 180)
+		(at 146.05 81.28 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7870,7 +7840,7 @@
 		)
 		(uuid "3c944352-133c-4da0-aea3-9f69fcdebe6e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 135.9891 76.2 0)
+			(at 135.9891 81.28 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7884,7 +7854,7 @@
 	)
 	(global_label "LCDMOSI"
 		(shape input)
-		(at 146.05 38.1 180)
+		(at 146.05 31.75 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -7894,7 +7864,7 @@
 		)
 		(uuid "3ec56bb6-18e6-42b6-8ea0-17d61e5c4720")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 134.9005 38.1 0)
+			(at 134.9005 31.75 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8052,7 +8022,7 @@
 	)
 	(global_label "ENCB"
 		(shape input)
-		(at 31.75 119.38 180)
+		(at 48.26 120.65 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8062,7 +8032,7 @@
 		)
 		(uuid "4c615a6a-7527-49ff-be0b-51aeac9a29fc")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 23.7453 119.38 0)
+			(at 40.2553 120.65 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8076,7 +8046,7 @@
 	)
 	(global_label "LCDCS"
 		(shape input)
-		(at 146.05 60.96 180)
+		(at 146.05 54.61 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8086,7 +8056,7 @@
 		)
 		(uuid "5923591d-4fef-4290-b555-eb5f78dbbd03")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 137.0172 60.96 0)
+			(at 137.0172 54.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8100,7 +8070,7 @@
 	)
 	(global_label "SDMOSI"
 		(shape input)
-		(at 146.05 73.66 180)
+		(at 146.05 78.74 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8110,7 +8080,7 @@
 		)
 		(uuid "5ad3213f-6c19-4de7-86e5-3dd724d68ffd")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 135.9891 73.66 0)
+			(at 135.9891 78.74 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8148,7 +8118,7 @@
 	)
 	(global_label "ENCA"
 		(shape input)
-		(at 31.75 114.3 180)
+		(at 48.26 113.03 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8158,7 +8128,7 @@
 		)
 		(uuid "5f75d911-13ad-48d9-9b80-a661328f632e")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 23.9267 114.3 0)
+			(at 40.4367 113.03 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8172,7 +8142,7 @@
 	)
 	(global_label "TPCS"
 		(shape input)
-		(at 146.05 40.64 180)
+		(at 146.05 34.29 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8182,7 +8152,7 @@
 		)
 		(uuid "698728b0-292d-4278-b476-cf47be117dea")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 138.3477 40.64 0)
+			(at 138.3477 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8196,7 +8166,7 @@
 	)
 	(global_label "LCDMOSI"
 		(shape input)
-		(at 146.05 53.34 180)
+		(at 146.05 46.99 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8206,7 +8176,7 @@
 		)
 		(uuid "69cf1c77-81ac-4a47-8479-ab262275e5f2")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 134.9005 53.34 0)
+			(at 134.9005 46.99 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8316,7 +8286,7 @@
 	)
 	(global_label "LCDMISO"
 		(shape input)
-		(at 146.05 35.56 180)
+		(at 146.05 29.21 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8326,7 +8296,7 @@
 		)
 		(uuid "83ba384f-6785-452d-913a-fcd62cecde48")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 134.9005 35.56 0)
+			(at 134.9005 29.21 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8460,17 +8430,17 @@
 	)
 	(global_label "ENCSW"
 		(shape input)
-		(at 71.12 119.38 0)
+		(at 26.67 115.57 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
 				(size 1.27 1.27)
 			)
-			(justify left)
+			(justify right)
 		)
 		(uuid "93eef07b-25ea-4a2a-9226-e768b4332817")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 80.5156 119.38 0)
+			(at 17.2744 115.57 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8478,13 +8448,13 @@
 				(font
 					(size 1.27 1.27)
 				)
-				(justify left)
+				(justify right)
 			)
 		)
 	)
 	(global_label "LCDMISO"
 		(shape input)
-		(at 146.05 45.72 180)
+		(at 146.05 39.37 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8494,7 +8464,7 @@
 		)
 		(uuid "a95dd22e-ed88-467b-9729-8b97ff3f5697")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 134.9005 45.72 0)
+			(at 134.9005 39.37 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8844,7 +8814,7 @@
 	)
 	(global_label "LCDDC"
 		(shape input)
-		(at 146.05 55.88 180)
+		(at 146.05 49.53 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -8854,7 +8824,7 @@
 		)
 		(uuid "f23e66c4-c432-4ebc-a634-4f95cda29552")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 136.9567 55.88 0)
+			(at 136.9567 49.53 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9080,7 +9050,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 26.67 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -9160,7 +9130,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -9399,7 +9369,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 87.63 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -9449,7 +9419,7 @@
 	)
 	(symbol
 		(lib_id "Transistor_BJT:S8550")
-		(at 124.46 40.64 0)
+		(at 124.46 34.29 0)
 		(mirror x)
 		(unit 1)
 		(body_style 1)
@@ -9461,7 +9431,7 @@
 		(fields_autoplaced yes)
 		(uuid "0ddcd480-40ef-4814-a2d8-bd7b3e66c54e")
 		(property "Reference" "Q1"
-			(at 129.54 39.3699 0)
+			(at 129.54 33.0199 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9472,7 +9442,7 @@
 			)
 		)
 		(property "Value" "S8550"
-			(at 129.54 41.9099 0)
+			(at 129.54 35.5599 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9482,8 +9452,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline"
-			(at 129.54 38.735 0)
+		(property "Footprint" "Package_TO_SOT_THT:TO-92_Inline_Wide"
+			(at 129.54 32.385 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9496,7 +9466,7 @@
 			)
 		)
 		(property "Datasheet" "http://www.unisonic.com.tw/datasheet/S8550.pdf"
-			(at 124.46 40.64 0)
+			(at 124.46 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9508,7 +9478,7 @@
 			)
 		)
 		(property "Description" "0.7A Ic, 20V Vce, Low Voltage High Current PNP Transistor, TO-92"
-			(at 124.46 40.64 0)
+			(at 124.46 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9519,7 +9489,7 @@
 			)
 		)
 		(property "Sim.Device" "PNP"
-			(at 124.46 40.64 0)
+			(at 124.46 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9530,7 +9500,7 @@
 			)
 		)
 		(property "Sim.Pins" "1=E 2=B 3=C"
-			(at 124.46 40.64 0)
+			(at 124.46 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9668,7 +9638,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -9749,7 +9719,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 122.428 181.61 90)
 			(hide yes)
 			(show_name no)
@@ -9987,7 +9957,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 181.61 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -10122,7 +10092,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 40.64 116.84 270)
+		(at 57.15 118.11 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10133,7 +10103,7 @@
 		(fields_autoplaced yes)
 		(uuid "1d0b06c7-bbff-428d-a8d9-435fd335260c")
 		(property "Reference" "#PWR078"
-			(at 34.29 116.84 0)
+			(at 50.8 118.11 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10144,7 +10114,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 36.83 116.8399 90)
+			(at 53.34 118.1099 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10155,7 +10125,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 40.64 116.84 0)
+			(at 57.15 118.11 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10166,7 +10136,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 40.64 116.84 0)
+			(at 57.15 118.11 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10177,7 +10147,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 40.64 116.84 0)
+			(at 57.15 118.11 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10231,7 +10201,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -10392,7 +10362,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -10620,7 +10590,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -10663,6 +10633,84 @@
 			(project "CaO2"
 				(path "/1cefd8a5-1734-49fa-a10b-ec2451008b40/45f23032-f554-4039-9ab0-0ef85d6ea12c"
 					(reference "SW32")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 74.93 125.73 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(fields_autoplaced yes)
+		(uuid "2d2bdbf7-f79f-4330-b5f1-3dbba83cc8af")
+		(property "Reference" "#PWR0125"
+			(at 74.93 132.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "GND"
+			(at 74.93 130.81 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" ""
+			(at 74.93 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 74.93 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
+			(at 74.93 125.73 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "f1d905c7-a111-4d49-998f-62717aaf26e7")
+		)
+		(instances
+			(project "CaO2"
+				(path "/1cefd8a5-1734-49fa-a10b-ec2451008b40/45f23032-f554-4039-9ab0-0ef85d6ea12c"
+					(reference "#PWR0125")
 					(unit 1)
 				)
 			)
@@ -10903,7 +10951,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 243.078 100.33 90)
 			(hide yes)
 			(show_name no)
@@ -10983,7 +11031,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -11063,7 +11111,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 26.67 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -11143,7 +11191,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -11324,7 +11372,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 250.698 87.63 90)
 			(hide yes)
 			(show_name no)
@@ -11452,7 +11500,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 49.53 106.68 180)
+		(at 66.04 105.41 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -11463,7 +11511,7 @@
 		(fields_autoplaced yes)
 		(uuid "3e5f60cd-5dcf-4158-94d3-d0baf050dd1f")
 		(property "Reference" "#PWR081"
-			(at 49.53 100.33 0)
+			(at 66.04 99.06 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11474,7 +11522,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 49.53 101.6 0)
+			(at 66.04 100.33 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -11484,7 +11532,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 49.53 106.68 0)
+			(at 66.04 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11495,7 +11543,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 49.53 106.68 0)
+			(at 66.04 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11506,7 +11554,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 49.53 106.68 0)
+			(at 66.04 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11561,7 +11609,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 237.49 98.298 90)
 			(hide yes)
 			(show_name no)
@@ -11641,7 +11689,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -11721,7 +11769,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -11801,7 +11849,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -11851,7 +11899,8 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 73.66 129.54 0)
+		(at 29.21 107.95 0)
+		(mirror y)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -11862,7 +11911,7 @@
 		(fields_autoplaced yes)
 		(uuid "4ac52769-bc31-477e-b69b-5fa73a28d23e")
 		(property "Reference" "#PWR082"
-			(at 73.66 133.35 0)
+			(at 29.21 111.76 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11873,7 +11922,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 73.66 124.46 0)
+			(at 29.21 102.87 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -11883,7 +11932,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 73.66 129.54 0)
+			(at 29.21 107.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11894,7 +11943,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 73.66 129.54 0)
+			(at 29.21 107.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -11905,7 +11954,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 73.66 129.54 0)
+			(at 29.21 107.95 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12037,7 +12086,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -12087,7 +12136,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 123.19 34.29 90)
+		(at 123.19 27.94 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12097,7 +12146,7 @@
 		(dnp no)
 		(uuid "5097bc49-6053-4540-9936-32f480ced717")
 		(property "Reference" "R22"
-			(at 121.412 31.75 90)
+			(at 121.412 25.4 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12108,7 +12157,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 121.412 34.29 90)
+			(at 121.412 27.94 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12118,8 +12167,8 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
-			(at 123.19 36.068 90)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 123.19 29.718 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12130,7 +12179,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 123.19 34.29 0)
+			(at 123.19 27.94 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12141,7 +12190,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 123.19 34.29 0)
+			(at 123.19 27.94 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12168,7 +12217,7 @@
 	)
 	(symbol
 		(lib_id "Connector:Conn_01x14_Socket")
-		(at 151.13 48.26 0)
+		(at 151.13 41.91 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12179,7 +12228,7 @@
 		(fields_autoplaced yes)
 		(uuid "51b10c16-58aa-43fd-85cf-37d952aee336")
 		(property "Reference" "J4"
-			(at 152.4 48.2599 0)
+			(at 152.4 41.9099 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12190,7 +12239,7 @@
 			)
 		)
 		(property "Value" "TFT 4'"
-			(at 152.4 50.7999 0)
+			(at 152.4 44.4499 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12201,7 +12250,7 @@
 			)
 		)
 		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x14_P2.54mm_Vertical"
-			(at 151.13 48.26 0)
+			(at 151.13 41.91 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12212,7 +12261,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 151.13 48.26 0)
+			(at 151.13 41.91 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12223,7 +12272,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x14, script generated"
-			(at 151.13 48.26 0)
+			(at 151.13 41.91 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12286,7 +12335,7 @@
 	)
 	(symbol
 		(lib_id "Connector:Conn_01x04_Socket")
-		(at 151.13 73.66 0)
+		(at 151.13 78.74 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12297,7 +12346,7 @@
 		(fields_autoplaced yes)
 		(uuid "52d927ea-b8f0-489f-82e2-ada267fa6aea")
 		(property "Reference" "J5"
-			(at 152.4 73.6599 0)
+			(at 152.4 78.7399 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12308,7 +12357,7 @@
 			)
 		)
 		(property "Value" "SD"
-			(at 152.4 76.1999 0)
+			(at 152.4 81.2799 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12318,8 +12367,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
-			(at 151.13 73.66 0)
+		(property "Footprint" "Connector_PinSocket_2.54mm:PinSocket_1x04_P2.54mm_Vertical"
+			(at 151.13 78.74 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12330,7 +12379,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 151.13 73.66 0)
+			(at 151.13 78.74 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12341,7 +12390,7 @@
 			)
 		)
 		(property "Description" "Generic connector, single row, 01x04, script generated"
-			(at 151.13 73.66 0)
+			(at 151.13 78.74 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12404,7 +12453,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 87.63 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -12484,7 +12533,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -12615,7 +12664,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 49.53 110.49 180)
+		(at 66.04 109.22 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12625,7 +12674,7 @@
 		(dnp no)
 		(uuid "593cbcbd-4805-4c3f-8a26-e4fb745e4a68")
 		(property "Reference" "C40"
-			(at 46.482 112.014 0)
+			(at 62.992 110.744 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12636,7 +12685,7 @@
 			)
 		)
 		(property "Value" "10n"
-			(at 46.482 109.728 0)
+			(at 62.992 108.458 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12647,7 +12696,7 @@
 			)
 		)
 		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
-			(at 48.5648 106.68 0)
+			(at 65.0748 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12658,7 +12707,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 49.53 110.49 0)
+			(at 66.04 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12669,7 +12718,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 49.53 110.49 0)
+			(at 66.04 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12696,7 +12745,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 49.53 127 0)
+		(at 66.04 128.27 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -12707,7 +12756,7 @@
 		(fields_autoplaced yes)
 		(uuid "5a375e66-b0b4-40d6-b816-4e0d3d87c91e")
 		(property "Reference" "#PWR080"
-			(at 49.53 133.35 0)
+			(at 66.04 134.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12718,7 +12767,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 49.53 132.08 0)
+			(at 66.04 133.35 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -12728,7 +12777,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 49.53 127 0)
+			(at 66.04 128.27 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12739,7 +12788,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 49.53 127 0)
+			(at 66.04 128.27 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12750,7 +12799,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 49.53 127 0)
+			(at 66.04 128.27 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -12803,7 +12852,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Inductor_SMD:L_0805_2012Metric_Pad1.05x1.20mm_HandSolder"
 			(at 136.398 158.75 90)
 			(hide yes)
 			(show_name no)
@@ -12883,7 +12932,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 87.63 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -12963,7 +13012,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -13043,7 +13092,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -13250,7 +13299,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 146.05 63.5 270)
+		(at 146.05 57.15 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -13261,7 +13310,7 @@
 		(fields_autoplaced yes)
 		(uuid "628b6af4-b560-4094-9f3f-58b898baada0")
 		(property "Reference" "#PWR087"
-			(at 139.7 63.5 0)
+			(at 139.7 57.15 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13272,7 +13321,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 142.24 63.4999 90)
+			(at 142.24 57.1499 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13283,7 +13332,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 146.05 63.5 0)
+			(at 146.05 57.15 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13294,7 +13343,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 146.05 63.5 0)
+			(at 146.05 57.15 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13305,7 +13354,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 146.05 63.5 0)
+			(at 146.05 57.15 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13329,7 +13378,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 38.1 129.54 0)
+		(at 54.61 130.81 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -13340,7 +13389,7 @@
 		(fields_autoplaced yes)
 		(uuid "62a98fe4-43b8-40b3-82bd-4579519994da")
 		(property "Reference" "#PWR083"
-			(at 38.1 133.35 0)
+			(at 54.61 134.62 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13351,7 +13400,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 38.1 124.46 0)
+			(at 54.61 125.73 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13361,7 +13410,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 38.1 129.54 0)
+			(at 54.61 130.81 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13372,7 +13421,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 38.1 129.54 0)
+			(at 54.61 130.81 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13383,7 +13432,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 38.1 129.54 0)
+			(at 54.61 130.81 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13437,7 +13486,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -13517,7 +13566,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 34.29 0)
 			(hide yes)
 			(show_name no)
@@ -13567,7 +13616,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 34.29 106.68 0)
+		(at 50.8 105.41 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -13578,7 +13627,7 @@
 		(fields_autoplaced yes)
 		(uuid "688cfd91-aba2-4db5-a517-ba6db1dd6bd3")
 		(property "Reference" "#PWR084"
-			(at 34.29 110.49 0)
+			(at 50.8 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13589,7 +13638,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 34.29 101.6 0)
+			(at 50.8 100.33 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -13599,7 +13648,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 34.29 106.68 0)
+			(at 50.8 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13610,7 +13659,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 34.29 106.68 0)
+			(at 50.8 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13621,7 +13670,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 34.29 106.68 0)
+			(at 50.8 105.41 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -13638,85 +13687,6 @@
 			(project "CaO2"
 				(path "/1cefd8a5-1734-49fa-a10b-ec2451008b40/45f23032-f554-4039-9ab0-0ef85d6ea12c"
 					(reference "#PWR084")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 72.39 114.3 90)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(fields_autoplaced yes)
-		(uuid "693fb83f-6776-460f-84ec-6192d0c575a6")
-		(property "Reference" "#PWR079"
-			(at 78.74 114.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "GND"
-			(at 76.2 114.2999 90)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(justify right)
-			)
-		)
-		(property "Footprint" ""
-			(at 72.39 114.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 72.39 114.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 72.39 114.3 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "3f3e628b-5f41-46ce-b4ab-f2034440aa60")
-		)
-		(instances
-			(project "CaO2"
-				(path "/1cefd8a5-1734-49fa-a10b-ec2451008b40/45f23032-f554-4039-9ab0-0ef85d6ea12c"
-					(reference "#PWR079")
 					(unit 1)
 				)
 			)
@@ -13754,7 +13724,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -13835,7 +13805,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 38.1 163.068 90)
 			(hide yes)
 			(show_name no)
@@ -13992,7 +13962,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 214.63 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -14078,7 +14048,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -14236,7 +14206,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -14285,94 +14255,6 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:RotaryEncoder_Switch")
-		(at 58.42 116.84 0)
-		(unit 1)
-		(body_style 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(in_pos_files yes)
-		(dnp no)
-		(uuid "7ac1ca49-ce0e-460a-93ce-a31a165f2c92")
-		(property "Reference" "SW50"
-			(at 58.42 106.68 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Value" "SIQ-02FVS3"
-			(at 59.182 109.474 0)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_SH-7040B"
-			(at 54.61 112.776 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Datasheet" ""
-			(at 58.42 110.236 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(property "Description" "Rotary encoder, dual channel, incremental quadrate outputs, with switch"
-			(at 58.42 116.84 0)
-			(hide yes)
-			(show_name no)
-			(do_not_autoplace no)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "S1"
-			(uuid "11a01bd2-9c28-48c6-a58e-619e11571b48")
-		)
-		(pin "S2"
-			(uuid "f94aca31-7362-48e9-864b-10c6058c7163")
-		)
-		(pin "B"
-			(uuid "84e5fbb8-be49-4cc2-b02c-262c805c9773")
-		)
-		(pin "A"
-			(uuid "2e735072-49c4-4ed9-9900-d6e741cfaf45")
-		)
-		(pin "C"
-			(uuid "fd9c4367-c666-4526-b4b1-1f2c155f16b2")
-		)
-		(instances
-			(project "CaO2"
-				(path "/1cefd8a5-1734-49fa-a10b-ec2451008b40/45f23032-f554-4039-9ab0-0ef85d6ea12c"
-					(reference "SW50")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
 		(lib_id "Switch:SW_Push_45deg")
 		(at 87.63 91.44 0)
 		(unit 1)
@@ -14404,7 +14286,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H4.3mm"
 			(at 87.63 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -14484,7 +14366,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -14642,7 +14524,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -14800,7 +14682,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 87.63 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -15040,7 +14922,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 154.94 116.078 90)
 			(hide yes)
 			(show_name no)
@@ -15169,7 +15051,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 146.05 66.04 90)
+		(at 146.05 59.69 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -15180,7 +15062,7 @@
 		(fields_autoplaced yes)
 		(uuid "857c8b17-0363-45f7-8862-f06d1531afb6")
 		(property "Reference" "#PWR086"
-			(at 149.86 66.04 0)
+			(at 149.86 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15191,7 +15073,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 142.24 66.0399 90)
+			(at 142.24 59.6899 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15202,7 +15084,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 146.05 66.04 0)
+			(at 146.05 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15213,7 +15095,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 146.05 66.04 0)
+			(at 146.05 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15224,7 +15106,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 146.05 66.04 0)
+			(at 146.05 59.69 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15278,7 +15160,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -15358,7 +15240,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_Card:microSD_HC_Hirose_DM3AT-SF-PEJM5"
 			(at 102.87 161.29 0)
 			(hide yes)
 			(show_name no)
@@ -15460,7 +15342,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 250.698 80.01 90)
 			(hide yes)
 			(show_name no)
@@ -15531,7 +15413,7 @@
 				(justify left)
 			)
 		)
-		(property "Value" "Microphone_Condenser"
+		(property "Value" "6.0x2.2"
 			(at 138.43 180.9114 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15542,7 +15424,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Package_TO_SOT_SMD:SOT-23"
+		(property "Footprint" "Sensor_Audio:POM-2244P-C3310-2-R"
 			(at 134.62 177.8 90)
 			(hide yes)
 			(show_name no)
@@ -15704,7 +15586,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 38.1 180.848 90)
 			(hide yes)
 			(show_name no)
@@ -15832,7 +15714,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 33.02 123.19 180)
+		(at 49.53 124.46 180)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -15842,7 +15724,7 @@
 		(dnp no)
 		(uuid "935da8b4-5d73-44a7-8f9f-2dcea8df2aac")
 		(property "Reference" "R17"
-			(at 31.75 124.714 0)
+			(at 48.26 125.984 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15853,7 +15735,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 31.75 122.174 0)
+			(at 48.26 123.444 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -15863,8 +15745,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
-			(at 34.798 123.19 90)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 51.308 124.46 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15875,7 +15757,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 33.02 123.19 0)
+			(at 49.53 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15886,7 +15768,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 33.02 123.19 0)
+			(at 49.53 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -15943,7 +15825,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 36.83 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -16132,7 +16014,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x04_P2.54mm_Vertical"
 			(at 255.27 124.46 0)
 			(hide yes)
 			(show_name no)
@@ -16296,7 +16178,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 87.63 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -16455,7 +16337,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 26.67 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -16536,7 +16418,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 154.94 110.998 90)
 			(hide yes)
 			(show_name no)
@@ -16585,8 +16467,8 @@
 		)
 	)
 	(symbol
-		(lib_id "Device:C")
-		(at 49.53 123.19 0)
+		(lib_id "Flori_Electromechanical:RotaryEncoder_Switch_MP_CommonC")
+		(at 74.93 116.84 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -16594,9 +16476,10 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(uuid "a1fe62d8-f50f-4112-a35d-44bb5aab36f7")
-		(property "Reference" "C39"
-			(at 42.418 122.174 0)
+		(fields_autoplaced yes)
+		(uuid "a0e7340d-91d8-4fcd-aa44-4bb4ff49645f")
+		(property "Reference" "SW50"
+			(at 81.28 115.5699 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -16606,8 +16489,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "10n"
-			(at 42.672 124.206 0)
+		(property "Value" "SIQ-02FVS3"
+			(at 81.28 118.1099 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -16617,8 +16500,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
-			(at 50.4952 127 0)
+		(property "Footprint" "Flori_Electromechanical:RotaryEncoder_Switch_Mitsumi_SIQ-02FVS3_SMD"
+			(at 71.12 112.776 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16629,7 +16512,97 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 49.53 123.19 0)
+			(at 74.93 129.54 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" "Rotary encoder, dual channel, incremental quadrature outputs, push switch connected to encoder common terminal C, with MP pins"
+			(at 74.93 132.08 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "B"
+			(uuid "873af2e9-2258-4e10-8df6-3fa9b85eb9f7")
+		)
+		(pin "MP"
+			(uuid "d09cfba5-995d-4651-bd06-c97954df27e8")
+		)
+		(pin "A"
+			(uuid "29df4c4a-2947-4903-9e11-5e3b7fe2a57e")
+		)
+		(pin "S"
+			(uuid "cad3a696-9058-41cb-809a-4f0bb2c4a7fc")
+		)
+		(pin "C"
+			(uuid "b176882b-1b29-4861-bdd2-f9991b1d853d")
+		)
+		(instances
+			(project "CaO2"
+				(path "/1cefd8a5-1734-49fa-a10b-ec2451008b40/45f23032-f554-4039-9ab0-0ef85d6ea12c"
+					(reference "SW50")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "Device:C")
+		(at 66.04 124.46 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "a1fe62d8-f50f-4112-a35d-44bb5aab36f7")
+		(property "Reference" "C39"
+			(at 58.928 123.444 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Value" "10n"
+			(at 59.182 125.476 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(justify left)
+			)
+		)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+			(at 67.0052 128.27 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 66.04 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16640,7 +16613,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 49.53 123.19 0)
+			(at 66.04 124.46 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -16853,7 +16826,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 45.72 0)
 			(hide yes)
 			(show_name no)
@@ -16933,7 +16906,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -16983,7 +16956,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 68.58 123.19 180)
+		(at 29.21 111.76 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -16993,7 +16966,7 @@
 		(dnp no)
 		(uuid "abb84105-9aac-4a1e-af29-507bc7957417")
 		(property "Reference" "R16"
-			(at 67.31 124.714 0)
+			(at 30.48 110.236 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -17004,7 +16977,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 67.31 122.174 0)
+			(at 30.48 112.776 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -17014,8 +16987,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
-			(at 70.358 123.19 90)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 27.432 111.76 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17026,7 +16999,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 68.58 123.19 0)
+			(at 29.21 111.76 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17037,7 +17010,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 68.58 123.19 0)
+			(at 29.21 111.76 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17064,7 +17037,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 127 31.75 0)
+		(at 127 25.4 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -17075,7 +17048,7 @@
 		(fields_autoplaced yes)
 		(uuid "ac686a51-4a33-4323-92bd-1ce7ac29b5ca")
 		(property "Reference" "#PWR089"
-			(at 127 35.56 0)
+			(at 127 29.21 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17086,7 +17059,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 127 26.67 0)
+			(at 127 20.32 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -17096,7 +17069,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 127 31.75 0)
+			(at 127 25.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17107,7 +17080,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 127 31.75 0)
+			(at 127 25.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17118,7 +17091,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 127 31.75 0)
+			(at 127 25.4 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17172,7 +17145,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -17331,7 +17304,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 136.398 167.64 90)
 			(hide yes)
 			(show_name no)
@@ -17411,7 +17384,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -17461,7 +17434,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 34.29 110.49 0)
+		(at 50.8 109.22 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -17471,7 +17444,7 @@
 		(dnp no)
 		(uuid "c38dda1e-e9e2-48fb-bb91-f41d6cbf41c9")
 		(property "Reference" "R18"
-			(at 35.56 108.966 0)
+			(at 52.07 107.696 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -17482,7 +17455,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 35.56 111.506 0)
+			(at 52.07 110.236 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -17492,8 +17465,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
-			(at 32.512 110.49 90)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 49.022 109.22 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17504,7 +17477,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 34.29 110.49 0)
+			(at 50.8 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17515,7 +17488,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 34.29 110.49 0)
+			(at 50.8 109.22 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -17572,7 +17545,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 26.67 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -17730,7 +17703,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 46.99 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -17892,7 +17865,7 @@
 				(justify right)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 122.428 167.64 90)
 			(hide yes)
 			(show_name no)
@@ -17972,7 +17945,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H4.3mm"
 			(at 26.67 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -18130,7 +18103,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 26.67 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -18210,7 +18183,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -18446,7 +18419,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 22.86 0)
 			(hide yes)
 			(show_name no)
@@ -18526,7 +18499,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 91.44 0)
 			(hide yes)
 			(show_name no)
@@ -18762,7 +18735,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 87.63 68.58 0)
 			(hide yes)
 			(show_name no)
@@ -18842,7 +18815,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 77.47 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -19079,7 +19052,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 26.67 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -19159,7 +19132,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 80.01 0)
 			(hide yes)
 			(show_name no)
@@ -19473,7 +19446,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 67.31 57.15 0)
 			(hide yes)
 			(show_name no)
@@ -19523,7 +19496,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 115.57 40.64 270)
+		(at 115.57 34.29 270)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -19533,7 +19506,7 @@
 		(dnp no)
 		(uuid "efa4d046-3d44-4ba9-8bb4-ea8fc95fc5a8")
 		(property "Reference" "R21"
-			(at 113.792 38.1 90)
+			(at 113.792 31.75 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -19544,7 +19517,7 @@
 			)
 		)
 		(property "Value" "2k"
-			(at 114.3 40.64 90)
+			(at 114.3 34.29 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -19554,8 +19527,8 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" ""
-			(at 115.57 38.862 90)
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+			(at 115.57 32.512 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19566,7 +19539,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 115.57 40.64 0)
+			(at 115.57 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19577,7 +19550,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 115.57 40.64 0)
+			(at 115.57 34.29 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -19801,7 +19774,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_SMD:Nidec_Copal_CAS-120A"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H5mm"
 			(at 57.15 34.29 0)
 			(hide yes)
 			(show_name no)

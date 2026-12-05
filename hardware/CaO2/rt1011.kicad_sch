@@ -4968,7 +4968,7 @@
 	)
 	(global_label "D13"
 		(shape input)
-		(at 91.44 101.6 180)
+		(at 91.44 96.52 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -4978,7 +4978,7 @@
 		)
 		(uuid "1b272cd3-035c-4134-b799-a087082c51d6")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 84.7658 101.6 0)
+			(at 84.7658 96.52 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5064,7 +5064,7 @@
 	)
 	(global_label "D0"
 		(shape input)
-		(at 165.1 106.68 0)
+		(at 165.1 114.3 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -5074,7 +5074,7 @@
 		)
 		(uuid "33bcb8ac-6962-4b0f-aef8-21de9286af45")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.5647 106.68 0)
+			(at 170.5647 114.3 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5568,7 +5568,7 @@
 	)
 	(global_label "D1"
 		(shape input)
-		(at 165.1 114.3 0)
+		(at 165.1 106.68 0)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -5578,7 +5578,7 @@
 		)
 		(uuid "e307fb15-2342-4a21-a22c-d1953bd4af40")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 170.5647 114.3 0)
+			(at 170.5647 106.68 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -5616,7 +5616,7 @@
 	)
 	(global_label "D15"
 		(shape input)
-		(at 91.44 96.52 180)
+		(at 91.44 101.6 180)
 		(fields_autoplaced yes)
 		(effects
 			(font
@@ -5626,7 +5626,7 @@
 		)
 		(uuid "fb3c5412-04df-4443-b913-ab2da8fb643f")
 		(property "Intersheetrefs" "${INTERSHEET_REFS}"
-			(at 84.7658 96.52 0)
+			(at 84.7658 101.6 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6240,7 +6240,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Package_DIP:DIP-24_W15.24mm"
+		(property "Footprint" "Crystal:Crystal_HC49-4H_Vertical"
 			(at 27.94 181.61 0)
 			(hide yes)
 			(show_name no)
@@ -8936,7 +8936,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 30.48 151.638 90)
 			(hide yes)
 			(show_name no)
@@ -9251,7 +9251,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Button_Switch_THT:SW_NKK_GW12LJP"
+		(property "Footprint" "Button_Switch_THT:SW_PUSH_6mm_H4.3mm"
 			(at 83.82 161.29 0)
 			(hide yes)
 			(show_name no)
@@ -9724,7 +9724,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 94.488 162.56 90)
 			(hide yes)
 			(show_name no)
@@ -10197,7 +10197,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 91.948 146.05 90)
 			(hide yes)
 			(show_name no)
@@ -10591,7 +10591,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Inductor_SMD:L_0805_2012Metric_Pad1.05x1.20mm_HandSolder"
 			(at 187.96 118.618 90)
 			(hide yes)
 			(show_name no)
@@ -10827,7 +10827,7 @@
 				)
 			)
 		)
-		(property "Footprint" "QFP50P1400X1400X160-80N"
+		(property "Footprint" "Package_QFP:LQFP-80_12x12mm_P0.5mm"
 			(at 161.29 148.26 0)
 			(hide yes)
 			(show_name no)
@@ -11540,7 +11540,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
 			(at 83.82 148.082 90)
 			(hide yes)
 			(show_name no)
@@ -12012,7 +12012,7 @@
 				)
 			)
 		)
-		(property "Footprint" ""
+		(property "Footprint" "Inductor_SMD:L_APV_APH0420"
 			(at 87.63 116.84 0)
 			(hide yes)
 			(show_name no)
@@ -12092,7 +12092,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Connector:Tag-Connect_TC2030-IDC-NL_2x03_P1.27mm_Vertical"
+		(property "Footprint" "Connector_PinHeader_2.54mm:PinHeader_1x05_P2.54mm_Vertical"
 			(at 247.65 124.46 0)
 			(hide yes)
 			(show_name no)
