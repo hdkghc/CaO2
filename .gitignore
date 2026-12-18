@@ -10,6 +10,7 @@ _autosave-*
 
 # --- C/C++ 编译 ---
 build/
+build-*/
 *.o
 *.elf
 *.bin
