@@ -1,0 +1,47 @@
+# RT1011 — 计算核 (Compute Core)
+
+CaO2 双核图形计算器的**符号计算核**。MIMXRT1011 专职处理 AST 解析与数学运算，
+与负责 UI/键盘的 GD32 控制核通过 EXMC↔FlexIO 高速并口交换 AST 数据。
+
+硬件设计见 [`../hardware/README.md`](../hardware/README.md)，
+原理图在 [`../hardware/CaO2/rt1011.kicad_sch`](../hardware/CaO2/rt1011.kicad_sch)。
+
+## 目录结构
+
+```
+RT1011/
+├── README.md  本文件：计算核总览
+└── cas/       CAS 符号计算引擎（详见 cas/README.md）
+    ├── CMakeLists.txt
+    ├── include/cas/   公共头文件
+    ├── src/           引擎实现
+    └── tests/         主机侧测试套件（ctest）
+```
+
+## 硬件约束（来自硬件设计）
+
+| 资源 | 规格 | 软件含义 |
+|---|---|---|
+| 程序存储 | W25Q128JVS 16MB QSPI | 代码 XIP，热点函数可复制到 32KB ITCM |
+| 运行内存 | APS6404L 8MB QSPI PSRAM | AST 节点池、BigInt 工作区放这里（无 DQS，速率受限） |
+| 片内 SRAM | 128KB | 栈、DMA、显示缓冲；不要放节点池 |
+| 双核总线 | EXMC ↔ FlexIO，20 线 | 16 位数据 + 3 控制 + 1 地址，吞吐 AST |
+
+## 快速开始
+
+```bash
+cd cas
+mkdir build && cd build
+cmake .. && cmake --build . -j1 && ctest
+```
+
+主机侧 14 个测试套件覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
+极限、ODE、内存守护等；目标平台部署说明见 `cas/README.md`。
+
+## 设计约定
+
+- C++17，GPLv3，所有源文件保留原始版权头（作者 hdkghc）。
+- 内存优先于时间优化：目标 128KB SRAM + 8MB PSRAM。
+- AST 节点用固定池（`CAS_POOL_SIZE`），耗尽回退到 PSRAM 堆；
+  初始化时通过 `ExptreePool::setBacking()` 绑定板级分配器。
+- 文本 parser 只是辅助路径；硬件侧直接组装 AST 调用引擎 API。
