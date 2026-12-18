@@ -37,9 +37,9 @@ CaO2/
 │   ├── chemistry/            化学（摩尔质量/方程配平/实验模拟）
 │   ├── plotting/             绘图数据生成
 │   └── circuit/              电路模拟（串并联/分压/RC/阻抗）
-├── GD32/                     控制核（README，待开发）
-├── vm/                       ASM 指令集规范 + 栈式 VM（翻译执行）
-├── sdk/                      复杂程序 SDK：源码 → ASM 编译器
+├── GD32/                     控制核
+│   └── vm/                   ASM 指令集 + 栈式 VM（翻译执行，GD32 固件组件）
+├── sdk/                      复杂程序 SDK：**仅接口契约，无实现、不可链接**
 ├── spec/                     扩展 ADC/IIC 描述规范（用户后续提供）
 ├── frontends/
 │   ├── gtk-simulator/        GTK 图形化模拟器（编译方向 1）
@@ -57,7 +57,8 @@ CaO2/
 | RT1011 其余 5 模块 | 骨架可编译 | 接口+最小实现，功能逐步补充 |
 | GTK 模拟器 | 可编译可运行 | 表达式→CAS 求值；UI 皮肤待补 |
 | 固件（RT1011/GD32） | 骨架 | 需各自 SDK + 启动代码；flash-tool 待实现 |
-| vm / sdk | 骨架可运行 | `1+2*3 → ASM → VM → 7` 端到端已验证 |
+| GD32/vm | 骨架可运行 | ASM 翻译执行器；`1+2*3 → ASM → VM → 7` 已验证 |
+| sdk | 接口契约 | 仅头文件、不可链接；宿主函数由 GD32 VM 解析 |
 | spec ADC/IIC | 占位 | 等用户提供规范 |
 | 双核通信协议 | 未定义 | AST 序列化/分帧/握手/中断语义待设计 |
 
@@ -68,7 +69,9 @@ CaO2/
 3. **AST 所有权**：严格单树所有权，变换一律 clone，`freeTree` 递归归还；禁止节点共享。
 4. **双执行模型**：
    - 简单计算：类 Maxima 表达式 → CAS Parser→simplify（主路径，硬件侧直接组装 AST）
-   - 复杂程序：SDK 源码 → 编译器 → ASM → VM 翻译执行（见 `vm/`、`sdk/`）
+   - 复杂程序：调用 SDK 接口 → 编译成 ASM → **GD32 固件里的 VM 翻译执行**（见 `GD32/vm/`）
+   - SDK（`sdk/`）**只给接口不给实现、不可链接**：全是 `extern "C"` 声明，
+     宿主调用由 GD32 侧 VM 在 `CALL func_id` 时解析。不要给 SDK 加 .cpp 或库目标。
    不要把文本 parser 当主入口；不要在 parser 别名上做无意义工作。
 5. **图用稠密矩阵存储**（`vector<vector<Rational>>`），不要用 AST 节点模拟图。
 6. **计算模块平台无关**：放 `RT1011/` 各子目录，GTK 与固件共用同一套代码。
@@ -92,8 +95,10 @@ cmake -DCAO2_BUILD_GTK_SIM=ON .. && cmake --build . -j1 --target cao2-gtk-sim
 cmake -DCAO2_BUILD_FIRMWARE=ON -DCAO2_BUILD_CAS_TESTS=OFF -DCAS_POOL_SIZE=8192 .. \
       -DCMAKE_TOOLCHAIN_FILE=<sdk>/armgcc.cmake
 
-# 方向 3（附加）：SDK + VM
-cmake -DCAO2_BUILD_SDK=ON .. && cmake --build . -j1 --target vm-demo sdk-demo
+# 方向 3（附加）：GD32 ASM VM 的 host 验证工具（SDK 本身不可构建）
+cmake -DCAO2_BUILD_VM_TOOLS=ON .. && cmake --build . -j1 --target vm-demo sdk2asm
+./GD32/vm/vm-demo              # VM result: 7
+./GD32/vm/sdk2asm "1+2*3"      # 输出 ASM
 ```
 
 ## 6. 下一步优先级
@@ -118,6 +123,8 @@ cmake -DCAO2_BUILD_SDK=ON .. && cmake --build . -j1 --target vm-demo sdk-demo
 
 - 项目从 `~/project/cas` 迁入 `RT1011/cas`（提交 `c2a47e1`）；旧目录已删除。
 - 计算部分按功能拆为多模块，全部放 `RT1011/` 下作为平台无关代码（本轮）。
-- 编译提供 GTK 模拟器、双核固件两方向，SDK+VM 为附加第三路径（本轮）。
+- 编译提供 GTK 模拟器、双核固件两方向；GD32 ASM VM 的 host 工具为附加路径（本轮）。
+- **SDK 只给接口、不给实现、不可链接**；ASM 翻译执行放在 GD32 固件（GD32/vm/），
+  由 VM 在 `CALL func_id` 时解析 SDK 宿主函数（用户澄清）。
 - ODE 求解期间用 `PreserveDiffGuard` 保护 diff 节点，分离顶层求值与化简符号。
 - 目标芯片与引脚映射以 `hardware/README.md` 为准。

@@ -1,5 +1,5 @@
-/** @file src/compiler.cpp
- *  @brief SDK compiler: expression -> ASM text
+/** @file tools/sdk2asm.cpp
+ *  @brief GD32 host tool: compile a complex-program expression to CaO2 ASM
  *  @author hdkghc
  *  @version 0.1
  *  Copyright (C) 2026 hdkghc (peitongxin@outlook.com)
@@ -17,19 +17,17 @@
     You should have received a copy of the GNU General Public License
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-
-#include "cao2/sdk/sdk.hpp"
-
 #include <cctype>
+#include <iostream>
 #include <sstream>
+#include <string>
 
-namespace cao2 {
-namespace sdk {
-
-const char* version() { return "cao2-sdk-0.1"; }
+// NOTE: this tool lives on the GD32 side. It does NOT link the SDK
+// (the SDK at ../../sdk is interface-only and cannot be linked).
+// It emits ASM text that the GD32 VM (../src/vm.cpp) translates/executes.
 
 namespace {
-// recursive descent over the expression string, emitting postfix ASM
+
 struct Compiler {
     const std::string& s;
     size_t p = 0;
@@ -38,18 +36,24 @@ struct Compiler {
     void ws() { while (p < s.size() && std::isspace((unsigned char)s[p])) ++p; }
     bool eat(char c) { ws(); if (p < s.size() && s[p] == c) { ++p; return true; } return false; }
 
-    void expr() { term(); while (true) {
-        ws();
-        if (eat('+')) { term(); out << "ADD\n"; }
-        else if (eat('-')) { term(); out << "SUB\n"; }
-        else break;
-    }}
-    void term() { power(); while (true) {
-        ws();
-        if (eat('*')) { power(); out << "MUL\n"; }
-        else if (eat('/')) { power(); out << "DIV\n"; }
-        else break;
-    }}
+    void expr() {
+        term();
+        while (true) {
+            ws();
+            if (eat('+')) { term(); out << "ADD\n"; }
+            else if (eat('-')) { term(); out << "SUB\n"; }
+            else break;
+        }
+    }
+    void term() {
+        power();
+        while (true) {
+            ws();
+            if (eat('*')) { power(); out << "MUL\n"; }
+            else if (eat('/')) { power(); out << "DIV\n"; }
+            else break;
+        }
+    }
     void power() {
         atom();
         ws();
@@ -65,7 +69,6 @@ struct Compiler {
         out << "PUSH_IMM " << s.substr(start, p - start) << "\n";
     }
 };
-}
 
 std::string compileExpression(const std::string& expr) {
     Compiler c{expr, 0, std::ostringstream()};
@@ -74,16 +77,15 @@ std::string compileExpression(const std::string& expr) {
     return c.out.str();
 }
 
-std::string compileFile(const std::string& source) {
-    std::ostringstream all;
-    std::istringstream in(source);
-    std::string line;
-    while (std::getline(in, line)) {
-        if (line.empty()) continue;
-        all << "; --- line ---\n" << compileExpression(line);
-    }
-    return all.str();
-}
+} // namespace
 
-} // namespace sdk
-} // namespace cao2
+int main(int argc, char* argv[]) {
+    std::string src;
+    if (argc > 1) {
+        for (int i = 1; i < argc; ++i) src += std::string(argv[i]) + " ";
+    } else {
+        std::getline(std::cin, src);
+    }
+    std::cout << compileExpression(src);
+    return 0;
+}

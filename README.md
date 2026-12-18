@@ -15,8 +15,8 @@ CaO2 (Calcium Dioxide) 是双核异构架构的高性能图形计算器：把**�
 | [RT1011/](RT1011/README.md) | 计算核：所有计算模块 |
 | [RT1011/cas/](RT1011/cas/README.md) | CAS 符号计算引擎（14 个测试套件） |
 | [GD32/](GD32/README.md) | 控制核固件（待开发） |
-| [vm/](vm/README.md) | ASM 指令集 + 栈式 VM（翻译执行） |
-| [sdk/](sdk/README.md) | 复杂程序 SDK：源码 → ASM 编译器 |
+| [GD32/vm/](GD32/vm/README.md) | GD32 侧 ASM 翻译执行器（VM）+ 指令集规范 |
+| [sdk/](sdk/README.md) | 复杂程序 SDK：**仅接口契约，不实现/不可链接** |
 | [spec/](spec/README.md) | 扩展 ADC/IIC 描述规范（用户提供中） |
 | [frontends/gtk-simulator/](frontends/gtk-simulator/README.md) | GTK 图形化模拟器 |
 | [frontends/firmware/](frontends/firmware/) | 双核烧录固件 + 交互式烧录 |
@@ -27,8 +27,8 @@ CaO2 (Calcium Dioxide) 是双核异构架构的高性能图形计算器：把**�
 mkdir build && cd build
 cmake ..                                        # 默认：计算核心 + 14 主机测试
 cmake -DCAO2_BUILD_GTK_SIM=ON ..                 # GTK 图形化模拟器
-cmake -DCAO2_BUILD_FIRMWARE=ON ..                # RT1011 + GD32 固件（需 SDK）
-cmake -DCAO2_BUILD_SDK=ON ..                     # SDK 编译器 + VM
+cmake -DCAO2_BUILD_FIRMWARE=ON ..                # RT1011 + GD32 固件（需各自 SDK）
+cmake -DCAO2_BUILD_VM_TOOLS=ON ..                 # GD32 ASM VM 的 host 验证工具
 ```
 
 详见 [AGENTS.md](AGENTS.md) 第 5 节。
@@ -36,7 +36,8 @@ cmake -DCAO2_BUILD_SDK=ON ..                     # SDK 编译器 + VM
 ## 两种程序执行模型
 
 - **简单计算**：类 Maxima 表达式 → CAS Parser→simplify（硬件侧直接组装 AST）
-- **复杂程序**：SDK 源码 → 编译器 → ASM → VM 翻译执行
+- **复杂程序**：调用 SDK 接口（仅声明）→ 编译成 ASM → **GD32 固件里的 VM 翻译执行**
+  - SDK 不提供实现、不可链接；宿主函数由 GD32 侧 VM 在 `CALL` 时解析
 
 ## 版权
 
