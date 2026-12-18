@@ -5,8 +5,9 @@
 ## 设计
 
 - 简单计算：类 Maxima 表达式 → CAS Parser→simplify（主路径，见 `../RT1011/cas/`）。
-- 复杂程序：程序调用本 SDK 声明的宿主函数 → 编译成 ASM → **由 GD32 固件里的 VM 翻译执行**
-  （VM 在 `../GD32/vm/`，ASM 规范见 `../GD32/vm/ASM_SPEC.md`）。
+- 复杂程序：程序调用本 SDK 声明的宿主函数 → 用 `arm-none-eabi-g++ -S` 编译成 **ARM Thumb-2 asm**
+  → **由 GD32 固件里的翻译执行器执行**（见 `../GD32/vm/ARM_VM_SPEC.md`）。
+  SDK 函数全是 `extern "C"`，保证 asm 里符号名干净（`bl cao2_adc_read` 等），便于分派。
 
 因此：
 - `include/cao2/sdk/sdk.hpp` 里全是 `extern "C"` 声明，没有任何 `.cpp`、没有库目标。

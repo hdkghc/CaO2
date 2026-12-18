@@ -3723,7 +3723,7 @@
 		(uuid "b2a4348e-25d7-4fe0-911c-8f9e62df4492")
 	)
 	(junction
-		(at 26.67 149.86)
+		(at 30.48 149.86)
 		(diameter 0)
 		(color 0 0 0 0)
 		(uuid "b3322aab-0592-4a15-8d5c-55a502059938")
@@ -3914,7 +3914,7 @@
 	)
 	(wire
 		(pts
-			(xy 139.7 147.32) (xy 139.7 170.18)
+			(xy 139.7 147.32) (xy 139.7 173.99)
 		)
 		(stroke
 			(width 0)
@@ -3924,7 +3924,7 @@
 	)
 	(polyline
 		(pts
-			(xy 45.72 170.18) (xy 45.72 196.85)
+			(xy 54.61 170.18) (xy 54.61 196.85)
 		)
 		(stroke
 			(width 0)
@@ -4214,6 +4214,16 @@
 	)
 	(wire
 		(pts
+			(xy 41.91 149.86) (xy 38.1 149.86)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "9c614a3f-ba1a-47c4-bbf9-5a5dff9162a3")
+	)
+	(wire
+		(pts
 			(xy 54.61 109.22) (xy 54.61 104.14)
 		)
 		(stroke
@@ -4271,6 +4281,16 @@
 			(type default)
 		)
 		(uuid "a8ca7914-bd16-41f7-80af-c3f57b5a776a")
+	)
+	(polyline
+		(pts
+			(xy 45.72 140.97) (xy 54.61 140.97)
+		)
+		(stroke
+			(width 0)
+			(type default)
+		)
+		(uuid "a987c8ad-4f2f-4275-b0e9-01c4374be406")
 	)
 	(wire
 		(pts
@@ -4334,7 +4354,7 @@
 	)
 	(polyline
 		(pts
-			(xy 45.72 140.97) (xy 45.72 170.18)
+			(xy 54.61 140.97) (xy 54.61 170.18)
 		)
 		(stroke
 			(width 0)
@@ -4454,7 +4474,7 @@
 	)
 	(wire
 		(pts
-			(xy 22.86 149.86) (xy 26.67 149.86)
+			(xy 26.67 149.86) (xy 30.48 149.86)
 		)
 		(stroke
 			(width 0)
@@ -4504,7 +4524,7 @@
 	)
 	(wire
 		(pts
-			(xy 26.67 149.86) (xy 26.67 152.4)
+			(xy 30.48 149.86) (xy 30.48 152.4)
 		)
 		(stroke
 			(width 0)
@@ -4584,7 +4604,7 @@
 	)
 	(polyline
 		(pts
-			(xy 12.7 170.18) (xy 45.72 170.18)
+			(xy 12.7 170.18) (xy 54.61 170.18)
 		)
 		(stroke
 			(width 0)
@@ -4643,7 +4663,7 @@
 		(uuid "2c94185e-4a1f-495e-bda5-27915f2e5daa")
 	)
 	(label "DCDCPS"
-		(at 22.86 149.86 180)
+		(at 26.67 149.86 180)
 		(effects
 			(font
 				(size 1.27 1.27)
@@ -5825,7 +5845,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 204.47 95.5548 0)
 			(hide yes)
 			(show_name no)
@@ -5981,7 +6001,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 156.21 21.8948 0)
 			(hide yes)
 			(show_name no)
@@ -6300,7 +6320,7 @@
 		(dnp no)
 		(uuid "29132ba6-24aa-42ff-bd48-eed136e59a3d")
 		(property "Reference" "C34"
-			(at 12.7 183.896 0)
+			(at 21.844 185.674 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6310,8 +6330,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22p"
-			(at 12.7 185.928 0)
+		(property "Value" "22p C0G/NP0"
+			(at 21.844 187.706 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6321,7 +6341,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 20.0152 189.23 0)
 			(hide yes)
 			(show_name no)
@@ -6711,7 +6731,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 44.45 117.8052 0)
 			(hide yes)
 			(show_name no)
@@ -6761,7 +6781,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 26.67 156.21 0)
+		(at 30.48 156.21 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -6771,7 +6791,7 @@
 		(dnp no)
 		(uuid "3cd50f6e-2f20-4f2f-bc73-1fa8ed2e9ffa")
 		(property "Reference" "C33"
-			(at 30.734 155.194 0)
+			(at 34.544 155.194 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6781,7 +6801,7 @@
 			)
 		)
 		(property "Value" "0.1u"
-			(at 30.988 157.226 0)
+			(at 34.798 157.226 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -6790,8 +6810,8 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
-			(at 27.6352 160.02 0)
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
+			(at 31.4452 160.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6802,7 +6822,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 26.67 156.21 0)
+			(at 30.48 156.21 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -6813,7 +6833,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 26.67 156.21 0)
+			(at 30.48 156.21 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7027,7 +7047,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 135.89 21.8948 0)
 			(hide yes)
 			(show_name no)
@@ -7106,7 +7126,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 242.57 69.5452 0)
 			(hide yes)
 			(show_name no)
@@ -7488,8 +7508,8 @@
 				)
 			)
 		)
-		(property "Value" "1u"
-			(at 133.858 174.752 0)
+		(property "Value" "1u X5R"
+			(at 135.128 174.498 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -7498,7 +7518,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
 			(at 130.5052 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -8186,7 +8206,7 @@
 		(dnp no)
 		(uuid "8996e1c8-baf7-4bb6-ad94-9dd6bd8cbb5c")
 		(property "Reference" "C35"
-			(at 39.878 184.15 0)
+			(at 39.878 185.674 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8196,8 +8216,8 @@
 				(justify left)
 			)
 		)
-		(property "Value" "22p"
-			(at 39.878 186.69 0)
+		(property "Value" "22p C0G/NP0"
+			(at 39.878 188.214 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8207,7 +8227,7 @@
 				(justify left)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 37.7952 189.23 0)
 			(hide yes)
 			(show_name no)
@@ -8386,7 +8406,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 44.45 110.1852 0)
 			(hide yes)
 			(show_name no)
@@ -8436,7 +8456,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 139.7 177.8 0)
+		(at 139.7 181.61 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8446,7 +8466,7 @@
 		(dnp no)
 		(uuid "8d33af4a-94d7-40cc-85b6-e580c03a7686")
 		(property "Reference" "#PWR050"
-			(at 139.7 184.15 0)
+			(at 139.7 187.96 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8457,7 +8477,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 141.478 181.61 0)
+			(at 141.478 185.42 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8468,7 +8488,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 139.7 177.8 0)
+			(at 139.7 181.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8479,7 +8499,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 139.7 177.8 0)
+			(at 139.7 181.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8490,7 +8510,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 139.7 177.8 0)
+			(at 139.7 181.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8622,7 +8642,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 54.61 87.3252 0)
 			(hide yes)
 			(show_name no)
@@ -8907,7 +8927,7 @@
 	)
 	(symbol
 		(lib_id "Device:R")
-		(at 30.48 149.86 90)
+		(at 34.29 149.86 90)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -8917,7 +8937,7 @@
 		(dnp no)
 		(uuid "a0ebbc73-a0f4-4c96-8949-4239acad5fb3")
 		(property "Reference" "R10"
-			(at 30.226 147.32 90)
+			(at 34.036 147.32 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8927,7 +8947,7 @@
 			)
 		)
 		(property "Value" "10k"
-			(at 30.226 149.86 90)
+			(at 34.036 149.86 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -8936,8 +8956,8 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
-			(at 30.48 151.638 90)
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
+			(at 34.29 151.638 90)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8948,7 +8968,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 30.48 149.86 0)
+			(at 34.29 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -8959,7 +8979,7 @@
 			)
 		)
 		(property "Description" "Resistor"
-			(at 30.48 149.86 0)
+			(at 34.29 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9143,7 +9163,7 @@
 	)
 	(symbol
 		(lib_id "power:+3V3")
-		(at 34.29 149.86 0)
+		(at 41.91 149.86 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9154,7 +9174,7 @@
 		(fields_autoplaced yes)
 		(uuid "a9646961-ecb7-4463-83a9-17f22dc46073")
 		(property "Reference" "#PWR054"
-			(at 34.29 153.67 0)
+			(at 41.91 153.67 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9165,7 +9185,7 @@
 			)
 		)
 		(property "Value" "+3V3"
-			(at 34.29 144.78 0)
+			(at 41.91 144.78 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9175,7 +9195,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 34.29 149.86 0)
+			(at 41.91 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9186,7 +9206,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 34.29 149.86 0)
+			(at 41.91 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9197,7 +9217,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"+3V3\""
-			(at 34.29 149.86 0)
+			(at 41.91 149.86 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9320,8 +9340,8 @@
 				)
 			)
 		)
-		(property "Value" "1u"
-			(at 121.158 174.752 0)
+		(property "Value" "1u X5R"
+			(at 122.428 174.752 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9330,7 +9350,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
 			(at 117.8052 177.8 0)
 			(hide yes)
 			(show_name no)
@@ -9458,7 +9478,7 @@
 	)
 	(symbol
 		(lib_id "Device:C")
-		(at 139.7 173.99 0)
+		(at 139.7 177.8 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -9468,7 +9488,7 @@
 		(dnp no)
 		(uuid "b16d441a-fe27-4a54-ae35-84820aa41f08")
 		(property "Reference" "C30"
-			(at 143.764 172.466 0)
+			(at 143.764 176.276 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9477,8 +9497,8 @@
 				)
 			)
 		)
-		(property "Value" "2u2"
-			(at 144.018 174.752 0)
+		(property "Value" "2u2 X5R"
+			(at 146.304 178.816 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -9487,8 +9507,8 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
-			(at 140.6652 177.8 0)
+		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric"
+			(at 140.6652 181.61 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9499,7 +9519,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 139.7 173.99 0)
+			(at 139.7 177.8 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9510,7 +9530,7 @@
 			)
 		)
 		(property "Description" "Unpolarized capacitor"
-			(at 139.7 173.99 0)
+			(at 139.7 177.8 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -9645,7 +9665,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 204.47 115.8748 0)
 			(hide yes)
 			(show_name no)
@@ -9724,7 +9744,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 94.488 162.56 90)
 			(hide yes)
 			(show_name no)
@@ -9882,7 +9902,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 67.31 107.6452 0)
 			(hide yes)
 			(show_name no)
@@ -10039,7 +10059,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 171.45 160.3248 0)
 			(hide yes)
 			(show_name no)
@@ -10197,7 +10217,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 91.948 146.05 90)
 			(hide yes)
 			(show_name no)
@@ -10276,7 +10296,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 242.57 22.5552 0)
 			(hide yes)
 			(show_name no)
@@ -10482,7 +10502,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 26.67 160.02 0)
+		(at 30.48 160.02 0)
 		(unit 1)
 		(body_style 1)
 		(exclude_from_sim no)
@@ -10490,10 +10510,9 @@
 		(on_board yes)
 		(in_pos_files yes)
 		(dnp no)
-		(fields_autoplaced yes)
 		(uuid "c7c10f2d-7f8f-4389-beb7-e6f48f1eccce")
 		(property "Reference" "#PWR055"
-			(at 26.67 166.37 0)
+			(at 30.48 166.37 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10504,7 +10523,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 26.6699 163.83 90)
+			(at 32.512 164.338 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -10515,7 +10534,7 @@
 			)
 		)
 		(property "Footprint" ""
-			(at 26.67 160.02 0)
+			(at 30.48 160.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10526,7 +10545,7 @@
 			)
 		)
 		(property "Datasheet" ""
-			(at 26.67 160.02 0)
+			(at 30.48 160.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10537,7 +10556,7 @@
 			)
 		)
 		(property "Description" "Power symbol creates a global label with name \"GND\" , ground"
-			(at 26.67 160.02 0)
+			(at 30.48 160.02 0)
 			(hide yes)
 			(show_name no)
 			(do_not_autoplace no)
@@ -10747,7 +10766,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric"
 			(at 52.07 103.1748 0)
 			(hide yes)
 			(show_name no)
@@ -11226,7 +11245,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 171.45 151.4348 0)
 			(hide yes)
 			(show_name no)
@@ -11540,7 +11559,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Resistor_SMD:R_0805_2012Metric_Pad1.20x1.40mm_HandSolder"
+		(property "Footprint" "Resistor_SMD:R_0402_1005Metric"
 			(at 83.82 148.082 90)
 			(hide yes)
 			(show_name no)
@@ -11697,7 +11716,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_1206_3216Metric_Pad1.33x1.80mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0805_2012Metric"
 			(at 204.47 123.4948 0)
 			(hide yes)
 			(show_name no)
@@ -12259,7 +12278,7 @@
 				)
 			)
 		)
-		(property "Footprint" "Capacitor_SMD:C_0603_1608Metric_Pad1.08x0.95mm_HandSolder"
+		(property "Footprint" "Capacitor_SMD:C_0402_1005Metric"
 			(at 78.74 176.2252 0)
 			(hide yes)
 			(show_name no)

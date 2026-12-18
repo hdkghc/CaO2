@@ -57,8 +57,9 @@ CaO2/
 | RT1011 其余 5 模块 | 骨架可编译 | 接口+最小实现，功能逐步补充 |
 | GTK 模拟器 | 可编译可运行 | 表达式→CAS 求值；UI 皮肤待补 |
 | 固件（RT1011/GD32） | 骨架 | 需各自 SDK + 启动代码；flash-tool 待实现 |
-| GD32/vm | 骨架可运行 | ASM 翻译执行器；`1+2*3 → ASM → VM → 7` 已验证 |
-| sdk | 接口契约 | 仅头文件、不可链接；宿主函数由 GD32 VM 解析 |
+| GD32/vm（栈式路径） | 已实现 | 自定义栈式 ASM，`1+2*3 → ASM → VM → 7` 已验证 |
+| GD32/vm（ARM 路径） | **规格已写，待团队实现** | `ARM_VM_SPEC.md`：g++→Thumb-2 asm→翻译执行 |
+| sdk | 接口契约 | 仅头文件、不可链接；`bl cao2_*` 由 ARM 翻译器分派 |
 | spec ADC/IIC | 占位 | 等用户提供规范 |
 | 双核通信协议 | 未定义 | AST 序列化/分帧/握手/中断语义待设计 |
 
@@ -69,9 +70,11 @@ CaO2/
 3. **AST 所有权**：严格单树所有权，变换一律 clone，`freeTree` 递归归还；禁止节点共享。
 4. **双执行模型**：
    - 简单计算：类 Maxima 表达式 → CAS Parser→simplify（主路径，硬件侧直接组装 AST）
-   - 复杂程序：调用 SDK 接口 → 编译成 ASM → **GD32 固件里的 VM 翻译执行**（见 `GD32/vm/`）
-   - SDK（`sdk/`）**只给接口不给实现、不可链接**：全是 `extern "C"` 声明，
-     宿主调用由 GD32 侧 VM 在 `CALL func_id` 时解析。不要给 SDK 加 .cpp 或库目标。
+   - 复杂程序：C/C++ 调用 SDK 硬件接口 → **`arm-none-eabi-g++ -S -O0 -mcpu=cortex-m7 -mthumb`
+     编译成 ARM Thumb-2 asm** → **GD32 固件里的翻译执行器执行**（规格 `GD32/vm/ARM_VM_SPEC.md`）
+   - SDK（`sdk/`）**只给接口不给实现、不可链接**：全是 `extern "C"` 声明（保证 asm 符号名干净），
+     `bl cao2_*` 由翻译器分派到 GD32 侧硬件实现。不要给 SDK 加 .cpp 或库目标。
+   - 翻译执行器的实现由团队按规格完成（本仓库只写规格，不放实现）。
    不要把文本 parser 当主入口；不要在 parser 别名上做无意义工作。
 5. **图用稠密矩阵存储**（`vector<vector<Rational>>`），不要用 AST 节点模拟图。
 6. **计算模块平台无关**：放 `RT1011/` 各子目录，GTK 与固件共用同一套代码。
@@ -107,6 +110,8 @@ cmake -DCAO2_BUILD_VM_TOOLS=ON .. && cmake --build . -j1 --target vm-demo sdk2as
 - GD32 固件：时钟、EXMC、SPI0、中断、TFT/键盘驱动；RT1011 裸机启动 + PSRAM 绑定
 - 双核通信协议：AST 序列化/分帧/握手/超时重传/中断语义
 - 交互式烧录工具（`frontends/firmware/flash-tool/`）
+- **ARM 翻译执行器（团队）**：按 `GD32/vm/ARM_VM_SPEC.md` 实现 g++→Thumb-2 asm→执行，
+  `bl cao2_*` 分派到 SDK 硬件接口；SDK 接口在 GD32 侧填入真实实现
 
 **P1 — 补齐计算器功能**（用户持续补充）
 - 各骨架模块填充完整功能：统计进阶、分布分位数/采样、化学实验模拟与方程配平求解、

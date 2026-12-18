@@ -4,9 +4,13 @@
 # The VM that translates/executes CaO2 ASM lives in the GD32
 # control core. The two host binaries here are build/verification
 # tools only (they exercise the same VM source on the host).
+#
+# NOTE: the ARM Thumb-2 translator for arm-none-eabi-g++ -S output
+# is specified in ARM_VM_SPEC.md; its implementation is left to the
+# team. Do not add a library target until that implementation exists.
 # ============================================================
 
-# core interpreter — linked into the GD32 firmware
+# core interpreter (custom stack ASM) — linked into the GD32 firmware
 add_library(cao2_vm STATIC src/vm.cpp)
 target_include_directories(cao2_vm PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(cao2_vm PRIVATE -Wall -Wextra)
