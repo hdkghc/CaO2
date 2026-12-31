@@ -234,6 +234,119 @@ int main() {
     CHECK(uniformRangeOk);
     CHECK(sampleExponential(rng, 25, 1.0).size() == 25);
 
+    // ---- additional discrete distributions ----
+    CHECK_NEAR(geometricQuantile(0.5, 0.5), 1.0, 1e-12);
+    CHECK_NEAR(geometricQuantile(0.75, 0.5), 2.0, 1e-12);
+    CHECK_NEAR(geometricQuantile(0.0, 0.5), 0.0, 1e-12);
+    CHECK_NEAR(negativeBinomialCdf(0, 2, 0.5), 0.25, 1e-12);
+    CHECK_NEAR(negativeBinomialCdf(1, 2, 0.5), 0.5, 1e-12);
+    CHECK_NEAR(negativeBinomialCdf(2, 2, 0.5), 0.6875, 1e-12);
+    CHECK(negativeBinomialQuantile(0.3, 2, 0.5) == 1);
+    CHECK(negativeBinomialQuantile(0.5, 2, 0.5) == 1);
+    CHECK(negativeBinomialQuantile(0.6, 2, 0.5) == 2);
+    CHECK(negativeBinomialQuantile(0.0, 2, 0.5) == -1);
+    CHECK_NEAR(hypergeometricCdf(0, 10, 3, 4), 1.0 / 6.0, 1e-12);
+    CHECK_NEAR(hypergeometricCdf(1, 10, 3, 4), 2.0 / 3.0, 1e-12);
+    CHECK(hypergeometricQuantile(0.1, 10, 3, 4) == 0);
+    CHECK(hypergeometricQuantile(0.5, 10, 3, 4) == 1);
+    CHECK(hypergeometricQuantile(0.9, 10, 3, 4) == 2);
+    CHECK_NEAR(bernoulliPmf(0, 0.3), 0.7, 1e-12);
+    CHECK_NEAR(bernoulliPmf(1, 0.3), 0.3, 1e-12);
+    CHECK_NEAR(bernoulliCdf(0, 0.3), 0.7, 1e-12);
+    CHECK_NEAR(bernoulliCdf(-1, 0.3), 0.0, 1e-12);
+    CHECK_NEAR(bernoulliCdf(1, 0.3), 1.0, 1e-12);
+    CHECK_NEAR(discreteUniformPmf(3, 1, 6), 1.0 / 6.0, 1e-12);
+    CHECK_NEAR(discreteUniformPmf(7, 1, 6), 0.0, 1e-12);
+    CHECK_NEAR(discreteUniformCdf(3, 1, 6), 0.5, 1e-12);
+    CHECK(discreteUniformQuantile(0.5, 1, 6) == 3);
+    CHECK(discreteUniformQuantile(0.1, 1, 6) == 1);
+    CHECK(discreteUniformQuantile(0.99, 1, 6) == 6);
+    CHECK(discreteUniformQuantile(0.0, 1, 6) == 1);
+
+    // ---- additional continuous distributions ----
+    CHECK_NEAR(weibullCdf(1.0, 1.0, 2.0), 1.0 - std::exp(-0.5), 1e-12);
+    CHECK_NEAR(weibullQuantile(0.5, 1.0, 2.0), 2.0 * std::log(2.0), 1e-12);
+    CHECK_NEAR(weibullPdf(0.0, 1.0, 2.0), 0.5, 1e-12);
+    CHECK_NEAR(weibullPdf(1.0, 2.0, 1.0), 2.0 * std::exp(-1.0), 1e-12);
+    CHECK_NEAR(weibullCdf(-1.0, 2.0, 1.0), 0.0, 1e-12);
+    CHECK_NEAR(cauchyCdf(0.0, 0.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(cauchyCdf(1.0, 0.0, 1.0), 0.75, 1e-12);
+    CHECK_NEAR(cauchyQuantile(0.75, 0.0, 1.0), 1.0, 1e-12);
+    CHECK_NEAR(cauchyPdf(0.0, 0.0, 1.0), 1.0 / 3.14159265358979323846, 1e-12);
+    CHECK_NEAR(laplaceCdf(0.0, 0.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(laplaceCdf(1.0, 0.0, 2.0), 1.0 - 0.5 * std::exp(-0.5), 1e-12);
+    CHECK_NEAR(laplaceQuantile(0.75, 0.0, 1.0), std::log(2.0), 1e-12);
+    CHECK_NEAR(laplaceQuantile(0.25, 0.0, 1.0), -std::log(2.0), 1e-12);
+    CHECK_NEAR(laplacePdf(0.0, 0.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(rayleighCdf(1.0, 1.0), 1.0 - std::exp(-0.5), 1e-12);
+    CHECK_NEAR(rayleighQuantile(0.5, 1.0), std::sqrt(2.0 * std::log(2.0)), 1e-12);
+    CHECK_NEAR(rayleighPdf(1.0, 1.0), std::exp(-0.5), 1e-12);
+    CHECK_NEAR(triangularPdf(0.5, 0.0, 2.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(triangularPdf(1.0, 0.0, 2.0, 1.0), 1.0, 1e-12);
+    CHECK_NEAR(triangularPdf(1.5, 0.0, 2.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(triangularCdf(0.5, 0.0, 2.0, 1.0), 0.125, 1e-12);
+    CHECK_NEAR(triangularCdf(1.0, 0.0, 2.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(triangularQuantile(0.125, 0.0, 2.0, 1.0), 0.5, 1e-12);
+    CHECK_NEAR(triangularQuantile(0.5, 0.0, 2.0, 1.0), 1.0, 1e-12);
+    CHECK_NEAR(triangularQuantile(0.875, 0.0, 2.0, 1.0), 1.5, 1e-12);
+    CHECK_NEAR(triangularPdf(0.5, 0.0, 2.0, 0.0), 0.75, 1e-12);
+    CHECK_NEAR(triangularCdf(0.5, 0.0, 2.0, 0.0), 0.4375, 1e-12);
+
+    // ---- family-tagged dispatch ----
+    Distribution d;
+    CHECK(familyFromName("Normal", {0.0, 2.0}, d) && d.family == Family::Normal);
+    CHECK_NEAR(d.pdf(0.0), normalPdf(0.0, 0.0, 2.0), 1e-12);
+    CHECK_NEAR(d.cdf(1.0), normalCdf(1.0, 0.0, 2.0), 1e-12);
+    CHECK_NEAR(d.quantile(0.9), normalQuantile(0.9, 0.0, 2.0), 1e-12);
+    CHECK_NEAR(d.mean(), 0.0, 1e-12);
+    CHECK_NEAR(d.variance(), 4.0, 1e-12);
+    CHECK(!familyFromName("normal", {0.0, -1.0}, d));
+    CHECK(!familyFromName("chisq", {5.0}, d));
+    CHECK(familyFromName("chi2", {5.0}, d) && d.family == Family::ChiSquare);
+    CHECK_NEAR(d.mean(), 5.0, 1e-12);
+    CHECK_NEAR(d.variance(), 10.0, 1e-12);
+    CHECK(familyFromName("binomial", {10.0, 0.5}, d));
+    CHECK_NEAR(d.mean(), 5.0, 1e-12);
+    CHECK_NEAR(d.variance(), 2.5, 1e-12);
+    CHECK_NEAR(d.pdf(5.0), binomialPmf(5, 10, 0.5), 1e-12);
+    CHECK_NEAR(d.cdf(5.0), binomialCdf(5, 10, 0.5), 1e-12);
+    CHECK_NEAR(d.quantile(0.5), 5.0, 1e-12);
+    CHECK(familyFromName("weibull", {2.0}, d));
+    CHECK_NEAR(d.mean(), std::tgamma(1.5), 1e-12);
+    CHECK_NEAR(d.variance(), 1.0 - std::tgamma(1.5) * std::tgamma(1.5), 1e-12);
+    CHECK(familyFromName("cauchy", {}, d) && std::isnan(d.mean()) && std::isnan(d.variance()));
+    CHECK(familyFromName("triangular", {0.0, 2.0, 1.0}, d));
+    CHECK_NEAR(d.mean(), 1.0, 1e-12);
+    CHECK_NEAR(d.variance(), 1.0 / 6.0, 1e-12);
+    CHECK(familyFromName("f", {4.0, 10.0}, d));
+    CHECK_NEAR(d.mean(), 1.25, 1e-12);
+    CHECK_NEAR(d.variance(), 1.5625, 1e-12);
+    CHECK(familyFromName("t", {5.0}, d));
+    CHECK_NEAR(d.variance(), 5.0 / 3.0, 1e-12);
+    CHECK(familyFromName("beta", {2.0, 3.0}, d));
+    CHECK_NEAR(d.mean(), 0.4, 1e-12);
+    CHECK_NEAR(d.variance(), 0.04, 1e-12);
+    CHECK(familyFromName("lognormal", {0.0, 0.5}, d));
+    CHECK_NEAR(d.mean(), std::exp(0.125), 1e-12);
+    CHECK_NEAR(d.variance(), std::expm1(0.25) * std::exp(0.25), 1e-12);
+    CHECK(std::string(familyName(Family::Weibull)) == "weibull");
+    CHECK(!familyFromName("unknown", {}, d));
+    const Distribution badNormal{Family::Normal, {0.0, 0.0}};
+    const Distribution badBernoulli{Family::Bernoulli, {1.5}};
+    CHECK(!badNormal.valid());
+    CHECK(!badBernoulli.valid());
+
+    Rng rngD(7);
+    const std::vector<double> wSamples = sampleDistribution(rngD, Distribution{Family::Weibull, {1.0, 2.0}}, 2000);
+    CHECK(wSamples.size() == 2000);
+    bool wOk = true;
+    for (double v : wSamples) {
+        if (!(v >= 0.0) || !std::isfinite(v)) wOk = false;
+    }
+    CHECK(wOk);
+    CHECK(sampleDistribution(rngD, Distribution{Family::Bernoulli, {2.0}}, 5)[0] == 0.0);
+    CHECK(sampleDistribution(rngD, d, 10).size() == 10);
+
     if (g_fail == 0) {
         std::cout << "distribution: all checks passed\n";
         return 0;

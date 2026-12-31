@@ -22,6 +22,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace cao2 {
@@ -122,10 +123,81 @@ private:
     uint64_t state_;
 };
 
+// ---- additional discrete distributions ----
+double geometricQuantile(double q, double p);
+double negativeBinomialCdf(int k, int r, double p);
+/// smallest k with CDF(k) >= q (-1 for q <= 0)
+int negativeBinomialQuantile(double q, int r, double p);
+double hypergeometricCdf(int k, int N, int K, int n);
+/// smallest k with CDF(k) >= q (-1 for q <= 0)
+int hypergeometricQuantile(double q, int N, int K, int n);
+/// Bernoulli(p) on {0, 1}
+double bernoulliPmf(int k, double p);
+double bernoulliCdf(int k, double p);
+/// discrete uniform on {a, a+1, ..., b} (a <= b, integers)
+double discreteUniformPmf(int k, int a, int b);
+double discreteUniformCdf(int k, int a, int b);
+int discreteUniformQuantile(double q, int a, int b);
+
+// ---- additional continuous distributions ----
+// weibull(shape k > 0, scale lambda > 0)
+double weibullPdf(double x, double shape, double scale = 1);
+double weibullCdf(double x, double shape, double scale = 1);
+double weibullQuantile(double p, double shape, double scale = 1);
+// cauchy(location x0, scale gamma > 0)
+double cauchyPdf(double x, double x0 = 0, double gamma = 1);
+double cauchyCdf(double x, double x0 = 0, double gamma = 1);
+double cauchyQuantile(double p, double x0 = 0, double gamma = 1);
+// laplace(mu, scale b > 0)
+double laplacePdf(double x, double mu = 0, double b = 1);
+double laplaceCdf(double x, double mu = 0, double b = 1);
+double laplaceQuantile(double p, double mu = 0, double b = 1);
+// rayleigh(sigma > 0)
+double rayleighPdf(double x, double sigma = 1);
+double rayleighCdf(double x, double sigma = 1);
+double rayleighQuantile(double p, double sigma = 1);
+// triangular on [a, b] with mode c
+double triangularPdf(double x, double a, double b, double c);
+double triangularCdf(double x, double a, double b, double c);
+double triangularQuantile(double p, double a, double b, double c);
+
+/**
+ * @brief Family-tagged distribution for uniform dispatch (GUI, CLI, tables).
+ * @details `pdf` is the probability mass function for discrete families.
+ *          Parameters follow the free-function order, e.g. gamma(shape, scale),
+ *          binomial(n, p), f(d1, d2), triangular(a, b, c).
+ */
+enum class Family {
+    Normal, Uniform, Exponential, Binomial, Poisson, Geometric, NegativeBinomial,
+    Hypergeometric, Gamma, ChiSquare, StudentT, F, LogNormal, Logistic, Beta,
+    Weibull, Cauchy, Laplace, Rayleigh, Triangular, Bernoulli, DiscreteUniform
+};
+
+struct Distribution {
+    Family family = Family::Normal;
+    std::vector<double> params;
+
+    bool valid() const;             ///< parameter count and domain check
+    double pdf(double x) const;     ///< pmf for discrete families
+    double cdf(double x) const;
+    double quantile(double p) const;
+    double mean() const;            ///< NaN when undefined (e.g. Cauchy)
+    double variance() const;        ///< NaN when undefined (e.g. Cauchy)
+    double sample(Rng& rng) const;
+};
+
+/// case-insensitive lookup; returns false for unknown names or wrong arity
+bool familyFromName(const std::string& name, const std::vector<double>& params,
+                    Distribution& out);
+/// canonical lower-case name of a family
+const char* familyName(Family family);
+
 /// convenience vector samplers
 std::vector<double> sampleNormal(Rng& rng, size_t n, double mu = 0, double sigma = 1);
 std::vector<double> sampleUniform(Rng& rng, size_t n, double a = 0, double b = 1);
 std::vector<double> sampleExponential(Rng& rng, size_t n, double lambda = 1);
+/// draw n values from a generic Distribution (0 when invalid)
+std::vector<double> sampleDistribution(Rng& rng, const Distribution& dist, size_t n);
 
 } // namespace distribution
 } // namespace cao2
