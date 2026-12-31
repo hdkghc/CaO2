@@ -116,17 +116,87 @@ namespace op {
     inline const char* const LAPLACIAN = "laplacian";
     inline const char* const TAYLOR = "taylor";
     inline const char* const LIMIT = "lim";        ///< lim(f, x, a[, dir])
-    inline const char* const INTEGRATE = "integrate";  ///< integrate(f, x[, a, b])
-    inline const char* const SOLVE = "solve";          ///< solve(eq, x)
-    inline const char* const DSOLVE = "dsolve";        ///< dsolve(eq, y, x)
     inline const char* const EXPAND = "expand";        ///< expand(f)
     inline const char* const DIFF = "diff";  ///< diff(y,x[,n]): n-th derivative
+    inline const char* const INTEGRATE = "integrate";  ///< integrate(f, x[, a, b])
+    inline const char* const INTEGRATE_ALIAS = "int";  ///< Maxima alias of integrate
+    inline const char* const DIFF_ALIAS = "derivative";  ///< Maxima alias of diff
+    inline const char* const DSOLVE = "dsolve";        ///< dsolve(eq, y, x)
+    inline const char* const SOLVE = "solve";          ///< solve(eq, x)
 
     // ---- complex numbers ----
     inline const char* const COMPLEX = "complex";       ///< complex(re, im)
     inline const char* const CONJ = "conj";
     inline const char* const REALPART = "realpart";
     inline const char* const IMAGPART = "imagpart";
+
+    // ---- hyperbolic / inverse trigonometric ----
+    inline const char* const SINH = "sinh";
+    inline const char* const COSH = "cosh";
+    inline const char* const TANH = "tanh";
+    inline const char* const ASIN = "asin";
+    inline const char* const ASINH = "asinh";
+    inline const char* const ACOSH = "acosh";
+    inline const char* const ATANH = "atanh";
+    inline const char* const SEC = "sec";
+    inline const char* const CSC = "csc";
+    inline const char* const COT = "cot";
+
+    // ---- algebra / rational functions ----
+    inline const char* const NUMERATOR = "numerator";
+    inline const char* const DENOMINATOR = "denominator";
+    inline const char* const RATSIMP = "ratsimp";
+    inline const char* const PARTFRAC = "partfrac";
+    inline const char* const TRIGSIMP = "trigsimp";
+    inline const char* const TRIGEXPAND = "trigexpand";
+    inline const char* const TRIGREDUCE = "trigreduce";
+
+    // ---- integer / elementary numeric helpers ----
+    inline const char* const FLOOR = "floor";
+    inline const char* const CEILING = "ceiling";
+    inline const char* const ROUND = "round";
+    inline const char* const MOD = "mod";
+    inline const char* const REM = "rem";
+    inline const char* const QUOTIENT = "quotient";
+    inline const char* const SIGN = "sign";
+    inline const char* const FACTORIAL = "factorial";
+    inline const char* const HARMONIC = "harmonic";
+
+    // ---- polynomial algebra ----
+    inline const char* const FACTORPOLY = "factorpoly";
+    inline const char* const SQFR = "sqfr";
+    inline const char* const RESULTANT = "resultant";
+    inline const char* const POLYDIVIDE = "divide";
+    inline const char* const GROEBNER = "groebner";
+
+    // ---- power series / complex analysis ----
+    inline const char* const SERIES = "series";
+    inline const char* const RESIDUE = "residue";
+
+    // ---- transforms / discrete sums ----
+    inline const char* const LAPLACE = "laplace";
+    inline const char* const ILT = "ilt";
+    inline const char* const SUM = "sum";
+    inline const char* const PRODUCT = "product";
+    inline const char* const BERNOULLI = "bernoulli";
+
+    // ---- linear algebra (extended) ----
+    inline const char* const TRACE = "trace";
+    inline const char* const CHARPOLY = "charpoly";
+    inline const char* const NULLSPACE = "nullspace";
+    inline const char* const COLUMNSPACE = "columnspace";
+    inline const char* const ROWSPACE = "rowspace";
+    inline const char* const LINSOLVE = "linsolve";
+    inline const char* const MATPOW = "matpow";
+
+    // ---- display ----
+    inline const char* const TEX = "tex";
+
+    // ---- descriptive statistics ----
+    inline const char* const MEAN = "mean";
+    inline const char* const MEDIAN = "median";
+    inline const char* const VARIANCE = "variance";
+    inline const char* const STDDEV = "stddev";
 } // namespace op
 
 /**
@@ -162,10 +232,12 @@ class ExptreePool {
         struct Slot {
             Exptree node;
             bool used;
+            /// index of the next free slot (free list); SIZE_MAX terminates
+            uint32_t next;
         };
         size_t size_;
         size_t used_ = 0;
-        size_t scan_ = 0;
+        uint32_t freeHead_ = UINT32_MAX;  ///< head of the free list
         Slot* slots_ = nullptr;
         bool heapFallback_ = false;  ///< true after pool exhaustion
 };

@@ -162,25 +162,54 @@ std::vector<Exptree*> mergeAcc(std::vector<Exptree*> acc) {
         monos.push_back(m);
     }
     if (allMono) {
-        std::vector<Monomial> uniq;
-        uniq.reserve(monos.size());
+        // group by a canonical key: the variables sorted by name together
+        // with their exponents. The key avoids the O(n^2) scan over the
+        // accumulator (the dominant cost for (a+b+c+d+e+f)^6).
+        std::vector<std::string> uniqKey;
+        std::vector<Monomial> uniqMono;
+        std::vector<Rational> uniqCoeff;
         for (const Monomial& m : monos) {
-            bool merged = false;
-            for (Monomial& u : uniq) {
-                if (u.n != m.n) continue;
-                bool same = true;
-                for (int k = 0; k < m.n; ++k) {
-                    if (u.exps[k] != m.exps[k] ||
-                        std::strcmp(u.vars[k], m.vars[k]) != 0) { same = false; break; }
+            // build the canonical key
+            std::string key;
+            key.reserve(m.n * (kMaxName + 8));
+            int order[kMaxVars];
+            for (int k = 0; k < m.n; ++k) order[k] = k;
+            // insertion sort the variable slots by name (n <= 8)
+            for (int i = 1; i < m.n; ++i) {
+                int j = i;
+                while (j > 0 && std::strcmp(m.vars[order[j - 1]], m.vars[order[j]]) > 0) {
+                    int tmp = order[j - 1];
+                    order[j - 1] = order[j];
+                    order[j] = tmp;
+                    --j;
                 }
-                if (same) { u.coeff = u.coeff + m.coeff; merged = true; break; }
             }
-            if (!merged) uniq.push_back(m);
+            for (int k = 0; k < m.n; ++k) {
+                key += m.vars[order[k]];
+                key += ':';
+                key += std::to_string(m.exps[order[k]]);
+                key += ';';
+            }
+            bool found = false;
+            for (size_t i = 0; i < uniqKey.size(); ++i) {
+                if (uniqKey[i] == key) {
+                    uniqCoeff[i] = uniqCoeff[i] + m.coeff;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) {
+                uniqKey.push_back(key);
+                uniqMono.push_back(m);
+                uniqCoeff.push_back(m.coeff);
+            }
         }
         std::vector<Exptree*> out;
-        out.reserve(uniq.size());
-        for (const Monomial& m : uniq) {
-            if (m.coeff.isZero()) continue;
+        out.reserve(uniqMono.size());
+        for (size_t i = 0; i < uniqMono.size(); ++i) {
+            if (uniqCoeff[i].isZero()) continue;
+            Monomial m = uniqMono[i];
+            m.coeff = uniqCoeff[i];
             out.push_back(monomialToTree(m));
         }
         for (Exptree* t : acc) freeTree(t);

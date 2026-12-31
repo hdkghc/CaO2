@@ -27,6 +27,13 @@
 #include "cas/eval.hpp"
 #include "cas/simplify.hpp"
 #include "cas/trig.hpp"
+#include "cas/algebra.hpp"
+#include "cas/factorpoly.hpp"
+#include "cas/groebner.hpp"
+#include "cas/latex.hpp"
+#include "cas/linalg2.hpp"
+#include "cas/series.hpp"
+#include "cas/transforms.hpp"
 
 #include <algorithm>
 #include <map>
@@ -44,20 +51,18 @@ int g_preserveDiffDepth = 0;
 
 // extract k, m such that n = k^2 * m with k maximal (m squarefree)
 void factorSquares(const BigInt& n, BigInt& k, BigInt& m) {
+    // Square decomposition using the number-theory factorizer (Pollard rho):
+    // trial division up to sqrt(n) hung forever on 64-bit inputs.
     k = BigInt(1);
     m = n;
-    if (m.sgn() < 0 || m.isNaN() || m.isInf() || m.isZero()) return;
-    BigInt d(2);
-    BigInt d2(4);
-    while (d2 <= m) {
-        BigInt rem = m % d2;
-        if (rem.isZero()) {
-            m = m / d2;
-            k = k * d;
-        } else {
-            d += BigInt(1);
-            d2 = d * d;
-        }
+    if (m.sgn() <= 0 || m.isNaN() || m.isInf()) return;
+    std::vector<std::pair<BigInt, int64_t>> facs = factorize(m);
+    if (facs.empty()) return;  // n == 1
+    k = BigInt(1);
+    m = BigInt(1);
+    for (const auto& pr : facs) {
+        if (pr.second / 2 > 0) k = k * pr.first.pow(BigInt(pr.second / 2));
+        if (pr.second & 1) m = m * pr.first;
     }
 }
 
@@ -406,6 +411,20 @@ Exptree* simplifyFunc(const std::string& f, const std::vector<Exptree*>& args) {
     if (f == op::LIMIT) {
         if (Exptree* lh = simplifyLimitHook(args)) return lh;
     }
+    // extended algebra: rational functions, trigsimp, numeric helpers, stats
+    if (Exptree* ah = simplifyAlgebraHook(f, args)) return ah;
+    // polynomial factorization / resultant / divide / polynomial gcd
+    if (Exptree* fh = simplifyFactorHook(f, args)) return fh;
+    // Groebner bases
+    if (Exptree* gh = simplifyGroebnerHook(f, args)) return gh;
+    // formal series and residues
+    if (Exptree* sh = simplifySeriesHook(f, args)) return sh;
+    // transforms and discrete sums
+    if (Exptree* th = simplifyTransformsHook(f, args)) return th;
+    // extended linear algebra
+    if (Exptree* lh = simplifyLinalgHook(f, args)) return lh;
+    // LaTeX rendering
+    if (Exptree* lx = simplifyLatexHook(f, args)) return lx;
     // number theory: primality, factorization, gcd, congruences, ...
     if (Exptree* nth = simplifyNumberTheoryHook(f, args)) return nth;
     // analysis: Sturm chains, real-root isolation, Newton iteration
@@ -442,9 +461,18 @@ Exptree* simplifyFunc(const std::string& f, const std::vector<Exptree*>& args) {
                 r.num = -r.num;
                 return mkNum(r);
             }
-            g_pool().free(args[0]);
-            if (f == op::SIN || f == op::TAN || f == op::SQRT || f == op::ATAN) return mkNum(0);
-            if (f == op::COS || f == op::EXP) return mkNum(1);
+            // only release the argument when the function folds to a
+            // constant: otherwise the node is still needed by the generic
+            // rebuild below (a freed node may be handed out again and end
+            // up as its own child)
+            if (f == op::SIN || f == op::TAN || f == op::SQRT || f == op::ATAN) {
+                g_pool().free(args[0]);
+                return mkNum(0);
+            }
+            if (f == op::COS || f == op::EXP) {
+                g_pool().free(args[0]);
+                return mkNum(1);
+            }
         }
         if (v.isOne()) {
             if (f == op::SQRT || f == op::LN || f == op::EXP) {
@@ -496,10 +524,13 @@ Exptree* simplify(Exptree* e) {
     // shape (x/x still depends on x). While the ODE solver is active a diff
     // node is a *symbol* for an unknown derivative, so it must bypass the
     // evaluation hook and survive as a normal function node.
-    bool earlyDiff = e->t == Exptree::T::Func && e->var == op::DIFF;
+    bool earlyDiff = e->t == Exptree::T::Func &&
+                  (e->var == op::DIFF || e->var == op::DIFF_ALIAS);
     if (e->t == Exptree::T::Func &&
         (e->var == op::LIMIT || e->var == op::DSOLVE || e->var == op::SOLVE ||
-         e->var == op::DIFF || e->var == op::INTEGRATE || e->var == op::EXPAND) &&
+         e->var == op::DIFF || e->var == op::DIFF_ALIAS ||
+         e->var == op::INTEGRATE || e->var == op::INTEGRATE_ALIAS ||
+         e->var == op::EXPAND) &&
         !(earlyDiff && PreserveDiffGuard::active())) {
         std::vector<Exptree*> earlyArgs = std::move(e->child);
         std::string fn = e->var;

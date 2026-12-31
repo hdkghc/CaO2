@@ -40,11 +40,14 @@ void ExptreePool::setBacking(void* (*m)(size_t), void (*f)(void*)) {
 ExptreePool::ExptreePool(size_t size) : size_(size) {
     slots_ = static_cast<Slot*>(cas_alloc(size_ * sizeof(Slot)));
     if (!slots_) throw std::bad_alloc();
+    // build the free list: every slot starts available
     for (size_t i = 0; i < size_; ++i) {
         // placement-new each slot; nodes start empty
         new (&slots_[i].node) Exptree();
         slots_[i].used = false;
+        slots_[i].next = (i + 1 < size_) ? static_cast<uint32_t>(i + 1) : UINT32_MAX;
     }
+    freeHead_ = size_ ? 0 : UINT32_MAX;
 }
 
 ExptreePool::~ExptreePool() {
@@ -55,20 +58,18 @@ ExptreePool::~ExptreePool() {
 }
 
 Exptree* ExptreePool::allocate() {
-    // round-robin scan; O(1) amortized
-    for (size_t k = 0; k < size_; ++k) {
-        size_t i = (scan_ + k) % size_;
-        if (!slots_[i].used) {
-            slots_[i].used = true;
-            scan_ = (i + 1) % size_;
-            used_++;
-            Exptree* n = &slots_[i].node;
-            n->t = Exptree::T::Null;
-            n->num = Rational();
-            n->var.clear();
-            n->child.clear();
-            return n;
-        }
+    // free list: O(1) allocation, no linear scan over the slots
+    if (freeHead_ != UINT32_MAX) {
+        uint32_t idx = freeHead_;
+        freeHead_ = slots_[idx].next;
+        slots_[idx].used = true;
+        used_++;
+        Exptree* n = &slots_[idx].node;
+        n->t = Exptree::T::Null;
+        n->num = Rational();
+        n->var.clear();
+        n->child.clear();
+        return n;
     }
     // pool exhausted: fall back to real heap (PSRAM on RT1011)
     heapFallback_ = true;
@@ -90,9 +91,21 @@ void ExptreePool::free(Exptree* node) {
             }
 #endif
             size_t idx = off / sizeof(Slot);
+            if (!slots_[idx].used) {
+                // double free: the slot is already on the free list. Pushing
+                // it again would create a cycle in the free list and hand the
+                // same slot out twice, so the push is skipped.
+#ifdef POOL_DBG
+                fprintf(stderr, "[pool] DOUBLE FREE slot %zu\n", idx);
+#endif
+                return;
+            }
             slots_[idx].used = false;
             node->child.clear();
             node->var.clear();
+            // push the slot back onto the free list (O(1))
+            slots_[idx].next = freeHead_;
+            freeHead_ = static_cast<uint32_t>(idx);
             if (used_ > 0) used_--;
             return;
         }

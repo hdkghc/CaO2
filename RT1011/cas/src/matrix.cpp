@@ -101,9 +101,6 @@ Exptree* buildSymMatrix(const std::vector<std::vector<Exptree*>>& elems) {
 // ---------------------------------------------------------------- arithmetic
 
 /// extract rational entries of a row list, nullptr if symbolic
-const std::vector<Exptree*>* rowElems(const Exptree* row) {
-    return isList(row) ? &row->child : nullptr;
-}
 
 /// elementwise a + b (both matrices, same shape); consumes both
 Exptree* addMatrices(Exptree* a, Exptree* b) {
@@ -643,10 +640,12 @@ Exptree* simplifyMatrixFunc(const std::string& f, const std::vector<Exptree*>& a
     if (f == op::ANGLE && args.size() == 2 && isVectorNode(args[0]) && isVectorNode(args[1]) &&
         args[0]->child.size() == args[1]->child.size()) {
         // angle(a,b) = acos(dot/(|a|*|b|))
+        // the argument nodes are owned by the caller: clone them before
+        // handing them to a function that consumes its arguments
         Exptree* d = dotEval(clone(args[0]), clone(args[1]));
         if (!d) return nullptr;
-        Exptree* na = simplify(mkFunc(op::NORM, {args[0]}));
-        Exptree* nb = simplify(mkFunc(op::NORM, {args[1]}));
+        Exptree* na = simplify(mkFunc(op::NORM, {clone(args[0])}));
+        Exptree* nb = simplify(mkFunc(op::NORM, {clone(args[1])}));
         Exptree* den = simplify(mkFunc(op::MUL, {na, nb}));
         return simplify(mkFunc(op::ACOS, {mkFunc(op::DIV, {d, den})}));
     }

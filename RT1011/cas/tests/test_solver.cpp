@@ -73,7 +73,9 @@ int main() {
     CHECK_SOLVE("x^2-x-1=0", "[(-sqrt(5)+1)/2, (sqrt(5)+1)/2]");
     // cubic with rational roots
     CHECK_SOLVE("x^3-6x^2+11x-6=0", "[1, 2, 3]");
-    CHECK_SOLVE("x^3-1=0", "[1]");
+    CHECK_SOLVE("x^3-1=0", "[(-sqrt(3)*i-1)/2, (sqrt(3)*i-1)/2, 1]");
+    CHECK_SOLVE("x^2+1=0", "[-i, i]");
+    CHECK_SOLVE("x^4+4=0", "[complex(-1,-1), complex(-1,1), complex(1,-1), complex(1,1)]");
     // quartic
     CHECK_SOLVE("x^4-5x^2+4=0", "[-1, -2, 1, 2]");
     // no rational strategy

@@ -72,15 +72,6 @@ Exptree* negateTree(Exptree* t) {
 }
 
 /// add two owned trees, exact-folding when both numeric
-Exptree* addTrees(Exptree* a, Exptree* b) {
-    if (isNum(a) && isNum(b)) {
-        Rational v = a->num + b->num;
-        g_pool().free(a);
-        g_pool().free(b);
-        return mkNum(v);
-    }
-    return simplify(mkFunc(op::ADD, {a, b}));
-}
 
 Exptree* mulTrees(Exptree* a, Exptree* b) {
     if (isNum(a) && isNum(b)) {

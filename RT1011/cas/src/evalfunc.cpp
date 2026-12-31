@@ -37,28 +37,39 @@ Exptree* buildList(std::vector<Exptree*>& items) {
     return mkFuncVec(op::LIST, std::move(items));
 }
 
-/// diff(f, x) / diff(f, x, n)
+/// diff(f, x[, n][, y[, m]] ...) — supports mixed partials and orders
 Exptree* evalDiff(const std::vector<Exptree*>& args) {
-    if (args.size() < 2 || args.size() > 3) return nullptr;
-    if (args[1]->t != Exptree::T::Var) return nullptr;
-    const std::string x = args[1]->var;
+    if (args.size() < 2) return nullptr;
     Exptree* f = cloneTree(args[0]);
-    if (args.size() == 3) {
-        if (!isNum(args[2]) || !args[2]->num.isInt() || args[2]->num.isNeg()) {
+    size_t i = 1;
+    while (i < args.size()) {
+        if (args[i]->t != Exptree::T::Var) {
             freeTree(f);
             return nullptr;
         }
-        int64_t n = args[2]->num.num.toInt64();
-        for (int64_t i = 0; i < n; ++i) {
+        const std::string x = args[i]->var;
+        ++i;
+        int64_t n = 1;
+        if (i < args.size() && isNum(args[i])) {
+            if (!args[i]->num.isInt() || args[i]->num.isNeg() || args[i]->num.isInf() ||
+                args[i]->num.isNaN()) {
+                freeTree(f);
+                return nullptr;
+            }
+            n = args[i]->num.num.toInt64();
+            if (n > 1000) {
+                freeTree(f);
+                return nullptr;
+            }
+            ++i;
+        }
+        for (int64_t k = 0; k < n; ++k) {
             Exptree* d = differentiate(f, x);  // consumes f
             if (!d) return nullptr;
             f = d;
         }
-        return simplify(f);
     }
-    Exptree* d = differentiate(f, x);
-    if (!d) return nullptr;
-    return simplify(d);
+    return simplify(f);
 }
 
 /// integrate(f, x) / integrate(f, x, a, b)
@@ -177,8 +188,8 @@ Exptree* simplifyTopLevelHook(const std::string& f, const std::vector<Exptree*>&
     // arguments; on failure we leave them intact so the caller can rebuild
     // the symbolic call.
     Exptree* r = nullptr;
-    if (f == op::DIFF) r = evalDiff(args);
-    else if (f == op::INTEGRATE) r = evalIntegrate(args);
+    if (f == op::DIFF || f == op::DIFF_ALIAS) r = evalDiff(args);
+    else if (f == op::INTEGRATE || f == op::INTEGRATE_ALIAS) r = evalIntegrate(args);
     else if (f == op::EXPAND) r = evalExpand(args);
     else r = simplifyEvalFuncHook(f, args);
     if (r) for (Exptree* a : args) freeTree(a);

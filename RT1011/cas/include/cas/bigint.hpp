@@ -75,6 +75,8 @@ class LimbVec {
             inl_[0] = inl_[1] = 0;
             if (over_) { delete[] over_; over_ = nullptr; }
             overCap_ = 0;
+            overUsed_ = 0;   // must follow over_/overCap_: a stale count
+                              // makes growOverflow() read the freed array
         }
         void pop_back() {
             if (!size_) return;

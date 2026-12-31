@@ -110,7 +110,34 @@ Exptree* diffRec(Exptree* e, const std::string& x) {
         outer = mkFunc(op::DIV, {mkNum(1), mkFunc(op::MUL, {mkNum(2), mkFunc(op::SQRT, {cloneTree(u)})})});
     else if (f == op::ATAN)
         outer = mkFunc(op::DIV, {mkNum(1), mkFunc(op::ADD, {mkNum(1), mkFunc(op::POW, {cloneTree(u), mkNum(2)})})});
-    else return mkNum(0);  // unknown function: treat as constant
+    else if (f == op::SINH) outer = mkFunc(op::COSH, {cloneTree(u)});
+    else if (f == op::COSH) outer = mkFunc(op::SINH, {cloneTree(u)});
+    else if (f == op::TANH) {
+        Exptree* t = mkFunc(op::TANH, {cloneTree(u)});
+        outer = mkFunc(op::SUB, {mkNum(1), mkFunc(op::POW, {t, mkNum(2)})});
+    } else if (f == op::ASIN) {
+        Exptree* inner = mkFunc(op::SUB, {mkNum(1), mkFunc(op::POW, {cloneTree(u), mkNum(2)})});
+        outer = mkFunc(op::DIV, {mkNum(1), mkFunc(op::SQRT, {inner})});
+    } else if (f == op::ACOS) {
+        Exptree* inner = mkFunc(op::SUB, {mkNum(1), mkFunc(op::POW, {cloneTree(u), mkNum(2)})});
+        outer = mkFunc(op::NEG, {mkFunc(op::DIV, {mkNum(1), mkFunc(op::SQRT, {inner})})});
+    } else if (f == op::ASINH) {
+        Exptree* inner = mkFunc(op::ADD, {mkNum(1), mkFunc(op::POW, {cloneTree(u), mkNum(2)})});
+        outer = mkFunc(op::DIV, {mkNum(1), mkFunc(op::SQRT, {inner})});
+    } else if (f == op::ACOSH) {
+        Exptree* inner = mkFunc(op::SUB, {mkFunc(op::POW, {cloneTree(u), mkNum(2)}), mkNum(1)});
+        outer = mkFunc(op::DIV, {mkNum(1), mkFunc(op::SQRT, {inner})});
+    } else if (f == op::ATANH) {
+        Exptree* inner = mkFunc(op::SUB, {mkNum(1), mkFunc(op::POW, {cloneTree(u), mkNum(2)})});
+        outer = mkFunc(op::DIV, {mkNum(1), inner});
+    } else if (f == op::SEC) {
+        outer = mkFunc(op::MUL, {mkFunc(op::SEC, {cloneTree(u)}), mkFunc(op::TAN, {cloneTree(u)})});
+    } else if (f == op::CSC) {
+        outer = mkFunc(op::NEG, {mkFunc(op::MUL, {mkFunc(op::CSC, {cloneTree(u)}), mkFunc(op::COT, {cloneTree(u)})})});
+    } else if (f == op::COT) {
+        Exptree* t = mkFunc(op::COT, {cloneTree(u)});
+        outer = mkFunc(op::NEG, {mkFunc(op::ADD, {mkNum(1), mkFunc(op::POW, {t, mkNum(2)})})});
+    } else return mkNum(0);  // unknown function: treat as constant
     return simplify(mkFunc(op::MUL, {outer, inner}));
 }
 
@@ -152,6 +179,10 @@ Exptree* intTableLinear(const std::string& f, Exptree* u, const Rational& a, con
         Exptree* res = mkFunc(op::SUB, {mkFunc(op::MUL, {cloneTree(u), lu}), cloneTree(u)});
         return mkFunc(op::MUL, {mkNum(k), res});
     }
+    if (f == op::SINH) return mkFunc(op::MUL, {mkNum(k), mkFunc(op::COSH, {u})});
+    if (f == op::COSH) return mkFunc(op::MUL, {mkNum(k), mkFunc(op::SINH, {u})});
+    if (f == op::TANH)
+        return mkFunc(op::MUL, {mkNum(k), mkFunc(op::LN, {mkFunc(op::COSH, {u})})});
     return nullptr;
 }
 
@@ -163,6 +194,39 @@ Exptree* intPowLinear(const Rational& n, Exptree* u, const Rational& a) {
     Rational np1 = n + Rational(1);
     Exptree* up = mkFunc(op::POW, {u, mkNum(np1)});
     return mkFunc(op::MUL, {mkNum(Rational(1) / (a * np1)), up});
+}
+
+/// integral of sin^n(linear) or cos^n(linear); n >= 1
+Exptree* intTrigPower(bool isSin, int64_t n, const Exptree* u, const Rational& a) {
+    if (n <= 0 || n > 60) return nullptr;
+    Rational invA = Rational(1) / a;
+    if (n == 1) {
+        Exptree* r = isSin ? mkFunc(op::NEG, {mkFunc(op::COS, {cloneTree(u)})})
+                           : mkFunc(op::SIN, {cloneTree(u)});
+        return mkFunc(op::MUL, {mkNum(invA), r});
+    }
+    if (n == 2) {
+        // sin^2 -> u/2 - sin(2u)/4 ; cos^2 -> u/2 + sin(2u)/4
+        Exptree* uu = cloneTree(u);
+        Exptree* linear = mkNum(invA);
+        Exptree* t1 = mkFunc(op::MUL, {cloneTree(uu), mkNum(Rational(1, 2))});
+        Exptree* twoU = mkFunc(op::MUL, {mkNum(2), cloneTree(uu)});
+        Exptree* s2 = mkFunc(op::MUL, {mkNum(Rational(1, 4)), mkFunc(op::SIN, {twoU})});
+        Exptree* body = isSin ? mkFunc(op::SUB, {t1, s2}) : mkFunc(op::ADD, {t1, s2});
+        freeTree(uu);
+        return mkFunc(op::MUL, {linear, body});
+    }
+    // reduction: I_n = sgn * sin^{n-1} cos / n + (n-1)/n I_{n-2}
+    Exptree* inner = intTrigPower(isSin, n - 2, u, a);
+    if (!inner) return nullptr;
+    Exptree* factor = mkFunc(op::MUL, {
+        mkNum(Rational(n - 1, n)), inner});
+    Exptree* uu = cloneTree(u);
+    Exptree* pu = mkFunc(op::POW, {uu, mkNum(n - 1)});
+    Exptree* other = isSin ? mkFunc(op::COS, {cloneTree(u)}) : mkFunc(op::SIN, {cloneTree(u)});
+    Exptree* bound = mkFunc(op::MUL, {mkNum(Rational(1) / (Rational(n) * a)), pu, other});
+    return isSin ? mkFunc(op::ADD, {factor, mkFunc(op::NEG, {bound})})
+                 : mkFunc(op::ADD, {factor, bound});
 }
 
 // forward declarations: whole-expression / per-term integration
@@ -406,6 +470,19 @@ Exptree* integrateTerm(const Exptree* t, const std::string& x) {
         return nullptr;
     }
 
+    // 2b) sin^n(linear) / cos^n(linear)
+    if (t->t == Exptree::T::Func && t->var == op::POW && t->child.size() == 2 &&
+        isNum(t->child[1]) && t->child[1]->num.isInt() && !t->child[1]->num.isNeg() &&
+        t->child[0]->t == Exptree::T::Func && t->child[0]->child.size() == 1 &&
+        (t->child[0]->var == op::SIN || t->child[0]->var == op::COS)) {
+        Rational a, b;
+        if (matchLinear(t->child[0]->child[0], x, a, b)) {
+            int64_t n = t->child[1]->num.num.toInt64();
+            if (n >= 1 && n <= 60)
+                return intTrigPower(t->child[0]->var == op::SIN, n, t->child[0]->child[0], a);
+        }
+    }
+
     // 3) polynomial in x (covers x^n, c*x^n, sums handled by caller)
     {
         Poly p;
@@ -569,9 +646,12 @@ Exptree* integrateTerm(const Exptree* t, const std::string& x) {
 }
 
 Exptree* integrateWhole(Exptree* e, const std::string& x) {
-    // e is an expanded+simplified sum; integrate term by term
+    // e is an expanded+simplified sum; integrate term by term.
+    // This function CONSUMES e: on success it is released together with its
+    // terms, on failure the caller must not free it again.
     std::vector<Exptree*> terms;
-    if (e->t == Exptree::T::Func && e->var == op::ADD) {
+    bool eIsAdd = (e->t == Exptree::T::Func && e->var == op::ADD);
+    if (eIsAdd) {
         for (Exptree* ch : e->child) terms.push_back(ch);
     } else {
         terms.push_back(e);
@@ -582,12 +662,16 @@ Exptree* integrateWhole(Exptree* e, const std::string& x) {
         if (!ti) {
             for (Exptree* tt : terms) freeTree(tt);
             if (sum) freeTree(sum);
+            if (eIsAdd) {
+                e->child.clear();
+                g_pool().free(e);
+            }
             return nullptr;
         }
         freeTree(t);  // integrateTerm is read-only: release the term here
         sum = sum ? mkFunc(op::ADD, {sum, ti}) : ti;
     }
-    if (e->t == Exptree::T::Func && e->var == op::ADD) {
+    if (eIsAdd) {
         e->child.clear();
         g_pool().free(e);
     }
@@ -611,10 +695,8 @@ Exptree* integrate(Exptree* e, const std::string& x) {
         }
     }
     Exptree* ex = simplify(expand(e));
-    Exptree* res = integrateWhole(ex, x);
-    if (res) return res;
-    freeTree(ex);
-    return nullptr;
+    // integrateWhole consumes ex in every path (success and failure)
+    return integrateWhole(ex, x);
 }
 
 } // namespace CAS

@@ -70,9 +70,54 @@ void splitCoeff(const Exptree* e, Rational& coeff, std::vector<const Exptree*>& 
     rest.push_back(e);
 }
 
+/// match 1 + a/x (also 1 + a*x^-1 and 1 + a/(x) written as a division)
+bool matchOneOverXPlus(const Exptree* e, const std::string& x, Rational& a) {
+    if (!e || e->t != Exptree::T::Func) return false;
+    // 1 + a/x  written as ADD
+    if (e->var == op::ADD && e->child.size() == 2) {
+        const Exptree* one = nullptr;
+        const Exptree* term = nullptr;
+        for (const Exptree* c : e->child) {
+            if (isNum(c) && c->num.isOne() && !one) one = c;
+            else if (!term) term = c;
+        }
+        if (!one || !term) return false;
+        // term must be a/x
+        const Exptree* num = nullptr;
+        const Exptree* den = nullptr;
+        if (term->t == Exptree::T::Func && term->var == op::DIV && term->child.size() == 2) {
+            num = term->child[0];
+            den = term->child[1];
+        } else if (term->t == Exptree::T::Func && term->var == op::MUL) {
+            Rational c;
+            std::vector<const Exptree*> rs;
+            splitCoeff(term, c, rs);
+            if (rs.size() == 1 && rs[0]->t == Exptree::T::Func && rs[0]->var == op::DIV &&
+                rs[0]->child.size() == 2) {
+                num = rs[0]->child[0];
+                den = rs[0]->child[1];
+                if (isNum(num)) {
+                    a = c * num->num;
+                } else {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        } else {
+            return false;
+        }
+        if (!num || !den) return false;
+        if (!isVar(den, x.c_str())) return false;
+        if (!isNum(num)) return false;
+        a = num->num;
+        return true;
+    }
+    return false;
+}
+
 /// the leading coefficient of a polynomial (highest degree)
-Rational leadCoeff(const Poly& p) {
-    size_t d = p.deg();
+Rational leadCoeff(const Poly& p) {    size_t d = p.deg();
     if (p.a.size() <= d) return Rational(0);
     return p.a[d];
 }
@@ -96,11 +141,6 @@ int polySignAtInfinity(const Poly& p, bool positive) {
 }
 
 /// monomial x^k as a fresh tree
-Exptree* monomial(int64_t k, const std::string& x) {
-    if (k == 0) return mkNum(1);
-    if (k == 1) return mkVar(x);
-    return mkFunc(op::POW, {mkVar(x), mkNum(k)});
-}
 
 /**
  *  @brief Expand p around a: p(x) = (x-a)^m * (c + O(x-a)), m >= 0.
@@ -237,7 +277,6 @@ bool powerLimitAtInfinity(const Rational& k, bool positive, Rational& out) {
         out = Rational(1);
         return true;
     }
-    int kk = signOf(k);
     // x^k -> +/-inf depending on the sign of k and the parity of the exponent
     Rational kabs = k;
     bool oddDen = !k.den.isOne();
@@ -470,6 +509,36 @@ Exptree* limitAtInfinity(Exptree* f, const std::string& x, bool positive) {
             if (s != 0) {
                 // ln(g) grows without bound; the sign of g decides the direction
                 return mkNum(pointInf(s < 0));
+            }
+        }
+    }
+    // classic e-limit: (1 + a/x)^(b*x) -> e^(a*b) as x -> +-inf
+    if (f->t == Exptree::T::Func && f->var == op::POW && f->child.size() == 2) {
+        const Exptree* base = f->child[0];
+        const Exptree* expo = f->child[1];
+        // the exponent must be b*x with a rational b
+        Rational b;
+        bool bOk = false;
+        if (expo->t == Exptree::T::Var && expo->var == x) {
+            b = Rational(1);
+            bOk = true;
+        } else if (expo->t == Exptree::T::Func && expo->var == op::MUL) {
+            Rational c;
+            std::vector<const Exptree*> rs;
+            splitCoeff(expo, c, rs);
+            if (rs.size() == 1 && rs[0]->t == Exptree::T::Var && rs[0]->var == x) {
+                b = c;
+                bOk = true;
+            }
+        }
+        if (bOk) {
+            // base must be 1 + a/x
+            Rational a;
+            if (matchOneOverXPlus(base, x, a)) {
+                // e^(a*b); exp(1) folds to the symbol e during simplification
+                Rational ab = a * b;
+                if (ab.isZero()) return mkNum(1);
+                return simplify(mkFunc(op::EXP, {mkNum(ab)}));
             }
         }
     }

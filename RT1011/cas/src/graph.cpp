@@ -1105,7 +1105,7 @@ Exptree* simplifyGraphFunc(const std::string& f, const std::vector<Exptree*>& ar
         if (f == op::GRAPHMINCUT) {
             if (A.size() < 2) { freeTree(args[0]); return mkNum(Rational(0)); }
             std::vector<char> cut;
-            int64_t flow = maxFlowMinCut(A, 0, A.size() - 1, cut);
+            maxFlowMinCut(A, 0, A.size() - 1, cut);
             std::vector<int64_t> side;
             for (size_t i = 0; i < cut.size(); ++i)
                 if (cut[i]) side.push_back((int64_t)i);

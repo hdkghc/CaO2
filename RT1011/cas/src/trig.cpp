@@ -148,7 +148,13 @@ Exptree* simplifyTrigFunc(const std::string& f, const std::vector<Exptree*>& arg
                 u = u->child[0];
                 g_pool().free(args[0]);
             } else {
-                // rebuild |c| * rest
+                // rebuild |c| * rest: the numeric children are dropped and
+                // the original product node dies with them
+                for (Exptree* ch : u->child) {
+                    if (isNum(ch)) g_pool().free(ch);
+                }
+                u->child.clear();
+                g_pool().free(u);
                 std::vector<Exptree*> facs;
                 facs.push_back(mkNum(c.abs()));
                 for (Exptree* r : rest) facs.push_back(r);
@@ -160,10 +166,24 @@ Exptree* simplifyTrigFunc(const std::string& f, const std::vector<Exptree*>& arg
     // ---- exact values on the pi grid (arg = a + b*pi)
     Rational a(0), b(0);
     if (decomposePi(u, a, b) && a.isZero()) {
-        // normalize b into (-1, 1]
-        Rational q = b;
-        while (q > Rational(1)) q = q - Rational(2);
-        while (q <= Rational(-1)) q = q + Rational(2);
+        // Normalize b into (-1, 1] with a single modulo: b mod 2 computed
+        // on the numerator. A repeated-subtraction loop would need O(b)
+        // iterations and turns sin(2^40*pi) into an exponential-time
+        // computation.
+        Rational q(0);
+        if (b.den.isOne()) {
+            BigInt mod = BigInt(2);
+            BigInt r = b.num % mod;
+            if (r.isNeg()) r = r + mod;   // 0 <= r < 2
+            q = Rational(r, BigInt(1));
+        } else {
+            BigInt mod = b.den * BigInt(2);
+            BigInt r = b.num % mod;
+            if (r.isNeg()) r = r + mod;   // 0 <= r < 2*den
+            q = Rational(r, b.den);
+        }
+        // q is now in [0, 2); map it into (-1, 1]
+        if (q > Rational(1)) q = q - Rational(2);
         // q*pi must land on the twelfths grid
         Rational mR = q * Rational(12);
         if (mR.isInt() && mR.den.isOne()) {
@@ -176,13 +196,13 @@ Exptree* simplifyTrigFunc(const std::string& f, const std::vector<Exptree*>& arg
                     if (t.num != INT_MIN) {
                         if (neg && t.num != 0) t.num = -t.num;
                         if (argNeg && t.num != 0) t.num = -t.num;  // sin odd
-                        g_pool().free(u);
+                        freeTree(u);  // u may carry children (a product)
                         return buildEntry(t);
                     }
                 } else if (isCos) {
                     TrigEntry t = cosTable(am);
                     if (t.num != INT_MIN) {  // cos even: argNeg irrelevant
-                        g_pool().free(u);
+                        freeTree(u);  // u may carry children (a product)
                         return buildEntry(t);
                     }
                 } else {
@@ -190,7 +210,7 @@ Exptree* simplifyTrigFunc(const std::string& f, const std::vector<Exptree*>& arg
                     if (t.num != INT_MIN) {
                         if (neg && t.num != 0) t.num = -t.num;
                         if (argNeg && t.num != 0) t.num = -t.num;  // tan odd
-                        g_pool().free(u);
+                        freeTree(u);  // u may carry children (a product)
                         return buildEntry(t);
                     }
                     // tan(pi/2): undefined — keep symbolic
