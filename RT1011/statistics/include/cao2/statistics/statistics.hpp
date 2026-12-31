@@ -117,6 +117,55 @@ struct FrequencyTable {
 };
 FrequencyTable frequencyTable(const std::vector<double>& xs);
 
+// ---- robust and extended analysis ----
+/// symmetric trimmed mean: drop floor(proportion*n) values at each end;
+/// proportion is clamped to [0, 0.5); empty sample -> 0
+double trimmedMean(const std::vector<double>& xs, double proportion);
+
+/// mid-rank percentile of x within the sample, in [0, 100]:
+/// 100 * (#{xi < x} + 0.5 * #{xi == x}) / n; 0 for an empty sample
+double percentileRank(const std::vector<double>& xs, double x);
+
+/// weighted variance; `sample` uses the reliability-weight denominator
+/// W - sum(w^2)/W (equals n-1 for equal weights), population uses W
+double weightedVariance(const std::vector<double>& xs,
+                        const std::vector<double>& weights, bool sample = false);
+
+/// moment skewness; sample applies the adjusted Fisher-Pearson correction
+double skewness(const std::vector<double>& xs, bool sample = false);
+/// excess kurtosis (normal = 0); sample applies the unbiased correction
+double kurtosis(const std::vector<double>& xs, bool sample = false);
+/// stddev / |mean| (sample or population stddev); 0 when mean == 0 or empty
+double coefficientOfVariation(const std::vector<double>& xs, bool sample = false);
+
+/// rolling population stddev, output size n-window+1; empty if invalid
+std::vector<double> rollingStddev(const std::vector<double>& xs, size_t window);
+
+/// lag-k autocorrelation r(k) = sum (x_i - xbar)(x_{i+k} - xbar) / sum (x_i - xbar)^2;
+/// 0 when the lag is invalid (k == 0, k >= n, n < 2) or the sample is constant
+double autocorrelation(const std::vector<double>& xs, size_t lag);
+
+/// five-number summary plus Tukey fences and outliers
+struct BoxPlot {
+    double min = 0, q1 = 0, median = 0, q3 = 0, max = 0;  ///< raw data extremes
+    double lowerFence = 0, upperFence = 0;               ///< q1/q3 -/+ factor*IQR
+    std::vector<double> outliers;                        ///< sorted, outside fences
+};
+/// box plot statistics using type-7 quartiles; factor is the IQR multiplier
+BoxPlot boxPlot(const std::vector<double>& xs, double iqrFactor = 1.5);
+/// values strictly outside [q1 - factor*IQR, q3 + factor*IQR], ascending
+std::vector<double> outliersIqr(const std::vector<double>& xs, double iqrFactor = 1.5);
+
+/// column-major data matrix: columns[j][i] is observation i of variable j
+using DataMatrix = std::vector<std::vector<double>>;
+
+/// k x k covariance matrix; `sample` divides by n-1. Empty when there are no
+/// variables, any column is empty, or the column lengths differ.
+DataMatrix covarianceMatrix(const DataMatrix& columns, bool sample = false);
+/// k x k Pearson correlation matrix (diagonal 1 for non-constant variables,
+/// 0 for constant ones); empty under the same conditions as covarianceMatrix
+DataMatrix correlationMatrix(const DataMatrix& columns);
+
 } // namespace statistics
 } // namespace cao2
 #endif

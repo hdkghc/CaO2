@@ -499,5 +499,207 @@ FrequencyTable frequencyTable(const std::vector<double>& xs) {
     return ft;
 }
 
+// ---- robust and extended analysis ----
+
+double trimmedMean(const std::vector<double>& xs, double proportion) {
+    if (xs.empty()) return 0.0;
+    if (!(proportion > 0.0)) return mean(xs);
+    const double clamped = std::min(proportion, 0.499999);
+    const std::vector<double> t = sortedCopy(xs);
+    const size_t k = static_cast<size_t>(std::floor(clamped * static_cast<double>(t.size())));
+    if (2 * k >= t.size()) return 0.0;
+    double acc = 0.0;
+    for (size_t i = k; i < t.size() - k; ++i) acc += t[i];
+    return acc / static_cast<double>(t.size() - 2 * k);
+}
+
+double percentileRank(const std::vector<double>& xs, double x) {
+    if (xs.empty()) return 0.0;
+    size_t below = 0, equal = 0;
+    for (double v : xs) {
+        if (v < x) ++below;
+        else if (v == x) ++equal;
+    }
+    return 100.0 * (static_cast<double>(below) + 0.5 * static_cast<double>(equal)) /
+           static_cast<double>(xs.size());
+}
+
+double weightedVariance(const std::vector<double>& xs, const std::vector<double>& weights,
+                        bool sample) {
+    const size_t n = std::min(xs.size(), weights.size());
+    if (n == 0) return 0.0;
+    double wSum = 0.0, wSq = 0.0, mx = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        wSum += weights[i];
+        wSq += weights[i] * weights[i];
+        mx += weights[i] * xs[i];
+    }
+    if (!(wSum > 0.0)) return 0.0;
+    mx /= wSum;
+    double acc = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double d = xs[i] - mx;
+        acc += weights[i] * d * d;
+    }
+    double denom = wSum;
+    if (sample) {
+        denom -= wSq / wSum;
+        if (!(denom > 0.0)) return 0.0;
+    }
+    return acc / denom;
+}
+
+double skewness(const std::vector<double>& xs, bool sample) {
+    const size_t n = xs.size();
+    if (n == 0) return 0.0;
+    const double m = mean(xs);
+    double m2 = 0.0, m3 = 0.0;
+    for (double v : xs) {
+        const double d = v - m;
+        m2 += d * d;
+        m3 += d * d * d;
+    }
+    m2 /= static_cast<double>(n);
+    m3 /= static_cast<double>(n);
+    if (!(m2 > 0.0)) return 0.0;
+    const double g1 = m3 / (m2 * std::sqrt(m2));
+    if (!sample || n < 3) return g1;
+    const double dn = static_cast<double>(n);
+    return std::sqrt(dn * (dn - 1.0)) / (dn - 2.0) * g1;
+}
+
+double kurtosis(const std::vector<double>& xs, bool sample) {
+    const size_t n = xs.size();
+    if (n == 0) return 0.0;
+    const double m = mean(xs);
+    double m2 = 0.0, m4 = 0.0;
+    for (double v : xs) {
+        const double d = v - m;
+        const double d2 = d * d;
+        m2 += d2;
+        m4 += d2 * d2;
+    }
+    m2 /= static_cast<double>(n);
+    m4 /= static_cast<double>(n);
+    if (!(m2 > 0.0)) return 0.0;
+    const double g2 = m4 / (m2 * m2) - 3.0;
+    if (!sample || n < 4) return g2;
+    const double dn = static_cast<double>(n);
+    return (dn - 1.0) / ((dn - 2.0) * (dn - 3.0)) * ((dn + 1.0) * g2 + 6.0);
+}
+
+double coefficientOfVariation(const std::vector<double>& xs, bool sample) {
+    if (xs.empty()) return 0.0;
+    const double m = mean(xs);
+    if (m == 0.0) return 0.0;
+    return stddev(xs, sample) / std::fabs(m);
+}
+
+std::vector<double> rollingStddev(const std::vector<double>& xs, size_t window) {
+    std::vector<double> out;
+    if (window == 0 || window > xs.size()) return out;
+    out.reserve(xs.size() - window + 1);
+    for (size_t i = 0; i + window <= xs.size(); ++i) {
+        double s = 0.0;
+        for (size_t j = i; j < i + window; ++j) s += xs[j];
+        const double m = s / static_cast<double>(window);
+        double acc = 0.0;
+        for (size_t j = i; j < i + window; ++j) {
+            const double d = xs[j] - m;
+            acc += d * d;
+        }
+        out.push_back(std::sqrt(acc / static_cast<double>(window)));
+    }
+    return out;
+}
+
+double autocorrelation(const std::vector<double>& xs, size_t lag) {
+    const size_t n = xs.size();
+    if (lag == 0 || lag >= n || n < 2) return 0.0;
+    const double center = mean(xs);
+    double num = 0.0, den = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double a = xs[i] - center;
+        den += a * a;
+        if (i + lag < n) num += a * (xs[i + lag] - center);
+    }
+    if (!(den > 0.0)) return 0.0;
+    return num / den;
+}
+
+BoxPlot boxPlot(const std::vector<double>& xs, double iqrFactor) {
+    BoxPlot bp;
+    if (xs.empty()) return bp;
+    const std::vector<double> t = sortedCopy(xs);
+    bp.min = t.front();
+    bp.max = t.back();
+    bp.q1 = quantileSorted(t, 0.25);
+    bp.median = quantileSorted(t, 0.5);
+    bp.q3 = quantileSorted(t, 0.75);
+    const double iqr = bp.q3 - bp.q1;
+    bp.lowerFence = bp.q1 - iqrFactor * iqr;
+    bp.upperFence = bp.q3 + iqrFactor * iqr;
+    for (double v : t) {
+        if (v < bp.lowerFence || v > bp.upperFence) bp.outliers.push_back(v);
+    }
+    return bp;
+}
+
+std::vector<double> outliersIqr(const std::vector<double>& xs, double iqrFactor) {
+    return boxPlot(xs, iqrFactor).outliers;
+}
+
+namespace {
+
+bool validColumns(const DataMatrix& columns) {
+    if (columns.empty() || columns[0].empty()) return false;
+    const size_t n = columns[0].size();
+    for (const auto& c : columns) {
+        if (c.size() != n) return false;
+    }
+    return true;
+}
+
+} // namespace
+
+DataMatrix covarianceMatrix(const DataMatrix& columns, bool sample) {
+    DataMatrix out;
+    if (!validColumns(columns)) return out;
+    const size_t k = columns.size();
+    const size_t n = columns[0].size();
+    if (sample && n < 2) return out;
+    out.assign(k, std::vector<double>(k, 0.0));
+    for (size_t a = 0; a < k; ++a) {
+        for (size_t b = a; b < k; ++b) {
+            const double c = covariance(columns[a], columns[b], sample);
+            out[a][b] = c;
+            out[b][a] = c;
+        }
+    }
+    return out;
+}
+
+DataMatrix correlationMatrix(const DataMatrix& columns) {
+    DataMatrix out;
+    if (!validColumns(columns)) return out;
+    const size_t k = columns.size();
+    const size_t n = columns[0].size();
+    if (n < 2) return out;
+    out.assign(k, std::vector<double>(k, 0.0));
+    for (size_t a = 0; a < k; ++a) {
+        for (size_t b = a; b < k; ++b) {
+            double r = 0.0;
+            if (a == b) {
+                r = variance(columns[a], false) > 0.0 ? 1.0 : 0.0;
+            } else {
+                r = correlation(columns[a], columns[b]);
+            }
+            out[a][b] = r;
+            out[b][a] = r;
+        }
+    }
+    return out;
+}
+
 } // namespace statistics
 } // namespace cao2

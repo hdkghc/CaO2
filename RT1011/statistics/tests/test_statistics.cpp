@@ -218,6 +218,76 @@ int main() {
         CHECK(ft.counts[0] == 2 && ft.counts[1] == 1 && ft.counts[2] == 3);
     }
 
+    // ---- robust and extended analysis ----
+    CHECK_NEAR(trimmedMean({1, 2, 3, 4, 100}, 0.2), 3.0, 1e-12);
+    CHECK_NEAR(trimmedMean({1, 2, 3, 4, 100}, 0.0), 22.0, 1e-12);
+    CHECK_NEAR(trimmedMean({}, 0.1), 0.0, 1e-12);
+    CHECK_NEAR(trimmedMean({5, 5, 5}, 0.5), 5.0, 1e-12);  // proportion clamped below 0.5
+    CHECK_NEAR(percentileRank({1, 2, 3, 4}, 2.5), 50.0, 1e-12);
+    CHECK_NEAR(percentileRank({1, 2, 2, 4}, 2.0), 50.0, 1e-12);
+    CHECK_NEAR(percentileRank({1, 2, 3, 4}, 5.0), 100.0, 1e-12);
+    CHECK_NEAR(percentileRank({}, 1.0), 0.0, 1e-12);
+    CHECK_NEAR(weightedVariance({1, 2, 3}, {1, 1, 1}, false), 2.0 / 3.0, 1e-12);
+    CHECK_NEAR(weightedVariance({1, 2, 3}, {1, 1, 1}, true), 1.0, 1e-12);
+    CHECK_NEAR(weightedVariance({1, 2}, {0, 0}, true), 0.0, 1e-12);
+    CHECK_NEAR(skewness({1, 2, 3, 4, 5}), 0.0, 1e-12);
+    CHECK_NEAR(skewness({1, 2, 3, 4, 10}), 36.0 / (10.0 * std::sqrt(10.0)), 1e-9);
+    CHECK_NEAR(skewness({1, 2, 3, 4, 10}, true),
+               std::sqrt(20.0) / 3.0 * 36.0 / (10.0 * std::sqrt(10.0)), 1e-9);
+    CHECK_NEAR(kurtosis({1, 2, 3, 4, 5}), -1.3, 1e-12);
+    CHECK_NEAR(kurtosis({1, 2, 3, 4, 5}, true), -1.2, 1e-12);
+    CHECK_NEAR(kurtosis({7, 7, 7}), 0.0, 1e-12);
+    CHECK_NEAR(coefficientOfVariation({2, 4, 6, 8}), std::sqrt(5.0) / 5.0, 1e-12);
+    CHECK_NEAR(coefficientOfVariation({-1, 1}), 0.0, 1e-12);
+    CHECK_NEAR(coefficientOfVariation({1, 3}, true), 1.0 / std::sqrt(2.0), 1e-12);
+    const std::vector<double> rs = rollingStddev({1, 2, 3, 4, 5}, 3);
+    CHECK(rs.size() == 3);
+    if (rs.size() == 3) {
+        CHECK_NEAR(rs[0], std::sqrt(2.0 / 3.0), 1e-12);
+        CHECK_NEAR(rs[2], std::sqrt(2.0 / 3.0), 1e-12);
+    }
+    CHECK(rollingStddev({1, 2}, 3).empty());
+    CHECK(rollingStddev({1, 2}, 0).empty());
+    CHECK_NEAR(autocorrelation({1, 2, 3, 4, 5, 6}, 1), 0.5, 1e-12);
+    CHECK_NEAR(autocorrelation({1, 2, 3, 4, 5, 6}, 0), 0.0, 1e-12);
+    CHECK_NEAR(autocorrelation({1, 2, 3}, 3), 0.0, 1e-12);
+    CHECK_NEAR(autocorrelation({2, 2, 2}, 1), 0.0, 1e-12);
+
+    const BoxPlot bp = boxPlot({1, 2, 3, 4, 100});
+    CHECK_NEAR(bp.min, 1.0, 1e-12);
+    CHECK_NEAR(bp.q1, 2.0, 1e-12);
+    CHECK_NEAR(bp.median, 3.0, 1e-12);
+    CHECK_NEAR(bp.q3, 4.0, 1e-12);
+    CHECK_NEAR(bp.max, 100.0, 1e-12);
+    CHECK_NEAR(bp.lowerFence, -1.0, 1e-12);
+    CHECK_NEAR(bp.upperFence, 7.0, 1e-12);
+    CHECK(bp.outliers.size() == 1 && bp.outliers[0] == 100.0);
+    CHECK(outliersIqr({1, 2, 3, 4, 5}).empty());
+    CHECK(outliersIqr({}, 1.5).empty());
+    const BoxPlot emptyBp = boxPlot({});
+    CHECK(emptyBp.outliers.empty() && emptyBp.min == 0.0);
+
+    const DataMatrix cm = covarianceMatrix({{1, 2, 3}, {2, 4, 6}}, true);
+    CHECK(cm.size() == 2 && cm[0].size() == 2);
+    if (cm.size() == 2 && cm[0].size() == 2) {
+        CHECK_NEAR(cm[0][0], 1.0, 1e-12);
+        CHECK_NEAR(cm[0][1], 2.0, 1e-12);
+        CHECK_NEAR(cm[1][0], 2.0, 1e-12);
+        CHECK_NEAR(cm[1][1], 4.0, 1e-12);
+    }
+    CHECK(covarianceMatrix({{1, 2}, {1}}).empty());
+    CHECK(covarianceMatrix({}).empty());
+    CHECK(covarianceMatrix({{1}}, true).empty());
+    const DataMatrix rm = correlationMatrix({{1, 2, 3}, {3, 2, 1}});
+    CHECK(rm.size() == 2 && rm[0].size() == 2);
+    if (rm.size() == 2 && rm[0].size() == 2) {
+        CHECK_NEAR(rm[0][0], 1.0, 1e-12);
+        CHECK_NEAR(rm[0][1], -1.0, 1e-12);
+        CHECK_NEAR(rm[1][1], 1.0, 1e-12);
+    }
+    const DataMatrix rmConst = correlationMatrix({{2, 2, 2}, {1, 2, 3}});
+    CHECK(rmConst.size() == 2 && rmConst[0][0] == 0.0 && rmConst[0][1] == 0.0);
+
     if (g_fail == 0) {
         std::cout << "statistics: all checks passed\n";
         return 0;
