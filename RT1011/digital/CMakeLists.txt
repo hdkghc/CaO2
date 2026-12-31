@@ -1,0 +1,11 @@
+# digital compute module — basic digital circuits (gates, adders, sequential, QM)
+add_library(cao2_digital STATIC src/digital.cpp)
+target_include_directories(cao2_digital PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+target_compile_options(cao2_digital PRIVATE -Wall -Wextra)
+
+if(CAO2_BUILD_CAS_TESTS AND EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_digital.cpp)
+    add_executable(test_digital tests/test_digital.cpp)
+    target_link_libraries(test_digital PRIVATE cao2_digital)
+    target_compile_options(test_digital PRIVATE -Wall -Wextra)
+    add_test(NAME test_digital COMMAND test_digital)
+endif()
