@@ -1,7 +1,7 @@
 /** @file src/circuit.cpp
  *  @brief Analog circuit simulation: closed-form helpers + MNA solvers
  *  @author hdkghc
- *  @version 0.2
+ *  @version 0.4
  *  Copyright (C) 2026 hdkghc (peitongxin@outlook.com)
 
     This program is free software: you can redistribute it and/or modify
@@ -111,6 +111,11 @@ bool solveDenseComplex(std::vector<std::vector<std::complex<double>>>& A,
     return true;
 }
 
+bool isNonlinear(ElementType t) {
+    return t == ElementType::Diode || t == ElementType::Bjt || t == ElementType::Mosfet ||
+           t == ElementType::Jfet;
+}
+
 bool validateElements(const std::vector<Element>& elements, int nodeCount) {
     if (nodeCount < 0) return false;
     for (std::size_t i = 0; i < elements.size(); ++i) {
@@ -143,6 +148,33 @@ bool validateElements(const std::vector<Element>& elements, int nodeCount) {
                 !std::isfinite(e.diodeN))
                 return false;
             break;
+        case ElementType::Bjt:
+            if (!validNode(e.nodeC, nodeCount)) return false;
+            if (!(e.bjtIs > 0.0) || !(e.bjtBf > 0.0) || !(e.bjtBr > 0.0) ||
+                !std::isfinite(e.bjtIs) || !std::isfinite(e.bjtBf) || !std::isfinite(e.bjtBr))
+                return false;
+            break;
+        case ElementType::Mosfet:
+            if (!validNode(e.nodeC, nodeCount)) return false;
+            if (!(e.mosKp > 0.0) || !(e.mosLambda >= 0.0) || !std::isfinite(e.mosVto) ||
+                !std::isfinite(e.mosKp) || !std::isfinite(e.mosLambda))
+                return false;
+            break;
+        case ElementType::Jfet:
+            if (!validNode(e.nodeC, nodeCount)) return false;
+            if (!(e.jfetBeta > 0.0) || !(e.jfetLambda >= 0.0) || !std::isfinite(e.jfetVto) ||
+                !std::isfinite(e.jfetBeta) || !std::isfinite(e.jfetLambda))
+                return false;
+            break;
+        case ElementType::Switch:
+            if (!validNode(e.ctrlA, nodeCount) || !validNode(e.ctrlB, nodeCount)) return false;
+            if (!(e.switchRon > 0.0) || !(e.switchRoff > 0.0) || !(e.switchHys >= 0.0) ||
+                !std::isfinite(e.switchVth))
+                return false;
+            break;
+        case ElementType::OpAmp:
+            if (!validNode(e.ctrlA, nodeCount) || !validNode(e.ctrlB, nodeCount)) return false;
+            break;
         }
     }
     return true;
@@ -152,7 +184,7 @@ int countBranches(const std::vector<Element>& elements, bool includeInductors) {
     int n = 0;
     for (const Element& e : elements) {
         if (e.type == ElementType::VoltageSource || e.type == ElementType::Vcvs ||
-            e.type == ElementType::Ccvs)
+            e.type == ElementType::Ccvs || e.type == ElementType::OpAmp)
             ++n;
         else if (includeInductors && e.type == ElementType::Inductor)
             ++n;
@@ -168,7 +200,8 @@ std::vector<int> branchIndices(const std::vector<Element>& elements, bool includ
     for (std::size_t i = 0; i < elements.size(); ++i) {
         const Element& e = elements[i];
         if (e.type == ElementType::VoltageSource || e.type == ElementType::Vcvs ||
-            e.type == ElementType::Ccvs || (includeInductors && e.type == ElementType::Inductor))
+            e.type == ElementType::Ccvs || e.type == ElementType::OpAmp ||
+            (includeInductors && e.type == ElementType::Inductor))
             idx[i] = next++;
     }
     return idx;
@@ -201,7 +234,7 @@ void injectCurrent(std::vector<double>& rhs, int a, int b, double i) {
     if (b > 0) rhs[b - 1] -= i;
 }
 
-// Stamp a voltage-source-style branch (also used for VCVS/CCVS/inductor short):
+// Stamp a voltage-source-style branch (also used for VCVS/CCVS/opamp/inductor short):
 // branch current leaves node a into the source; constraint row is v(a)-v(b) = rhs.
 void stampBranch(std::vector<std::vector<double>>& A, std::vector<double>& rhs, int idx,
                  int a, int b, double value) {
@@ -210,6 +243,17 @@ void stampBranch(std::vector<std::vector<double>>& A, std::vector<double>& rhs, 
     if (a > 0) A[idx][a - 1] += 1.0;
     if (b > 0) A[idx][b - 1] -= 1.0;
     rhs[idx] = value;
+}
+
+void stampBranchComplex(std::vector<std::vector<std::complex<double>>>& A,
+                        std::vector<std::complex<double>>& rhs, int idx, int a, int b,
+                        std::complex<double> value) {
+    using C = std::complex<double>;
+    if (a > 0) A[static_cast<std::size_t>(a - 1)][static_cast<std::size_t>(idx)] += C(1.0, 0.0);
+    if (b > 0) A[static_cast<std::size_t>(b - 1)][static_cast<std::size_t>(idx)] -= C(1.0, 0.0);
+    if (a > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(a - 1)] += C(1.0, 0.0);
+    if (b > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(b - 1)] -= C(1.0, 0.0);
+    rhs[static_cast<std::size_t>(idx)] = value;
 }
 
 // VCCS stamping: current nodeA->nodeB = gm * (v(ctrlA) - v(ctrlB)).
@@ -255,9 +299,582 @@ double sourceValueAt(const Element& e, double t) {
     return e.value;
 }
 
+inline double nodeVoltage(const std::vector<double>& nodeV, int node) {
+    return (node > 0 && static_cast<std::size_t>(node) < nodeV.size())
+               ? nodeV[static_cast<std::size_t>(node)]
+               : 0.0;
+}
+
+inline double clampExpArg(double a) {
+    if (a > 40.0) return 40.0;
+    if (a < -40.0) return -40.0;
+    return a;
+}
+
+// ---------------------------------------------------------------------------
+// Nonlinear device evaluation (linearised at a stored device state)
+// ---------------------------------------------------------------------------
+
+struct DeviceState {
+    double v0 = 0.0;  // diode vd | BJT vbe' | MOSFET/JFET vgs'
+    double v1 = 0.0;  // BJT vbc' | MOSFET/JFET vds'
+};
+
+struct DeviceEval {
+    int n = 0;
+    int nodes[3] = {0, 0, 0};
+    double vlin[3] = {0.0, 0.0, 0.0};  // virtual terminal voltages of the linearisation point
+    double current[3] = {0.0, 0.0, 0.0};  // currents entering element at each terminal
+    double jac[3][3] = {{0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}, {0.0, 0.0, 0.0}};
+};
+
+// Device state derived from actual node voltages (state uses "effective"
+// voltages so that the core equations are always NPN/NMOS/N-channel).
+DeviceState deviceStateFromNodes(const Element& e, const std::vector<double>& nodeV) {
+    DeviceState st;
+    const double s = e.pnp ? -1.0 : 1.0;
+    switch (e.type) {
+    case ElementType::Diode:
+        st.v0 = nodeVoltage(nodeV, e.nodeA) - nodeVoltage(nodeV, e.nodeB);
+        break;
+    case ElementType::Bjt:
+        st.v0 = s * (nodeVoltage(nodeV, e.nodeB) - nodeVoltage(nodeV, e.nodeC));  // vbe'
+        st.v1 = s * (nodeVoltage(nodeV, e.nodeB) - nodeVoltage(nodeV, e.nodeA));  // vbc'
+        break;
+    case ElementType::Mosfet:
+    case ElementType::Jfet:
+        st.v0 = s * (nodeVoltage(nodeV, e.nodeB) - nodeVoltage(nodeV, e.nodeC));  // vgs'
+        st.v1 = s * (nodeVoltage(nodeV, e.nodeA) - nodeVoltage(nodeV, e.nodeC));  // vds'
+        break;
+    default:
+        break;
+    }
+    return st;
+}
+
+// Level-1 MOSFET core (vds >= 0): returns drain current and derivatives.
+void mosCore(double vgs, double vds, double vto, double kp, double lambda, double& id,
+             double& gm, double& gds) {
+    const double vov = vgs - vto;
+    if (vov <= 0.0) {
+        id = 0.0;
+        gm = 0.0;
+        gds = 0.0;
+    } else if (vds < vov) {
+        const double t = 1.0 + lambda * vds;
+        id = kp * (vov * vds - 0.5 * vds * vds) * t;
+        gm = kp * vds * t;
+        gds = kp * ((vov - vds) * t + (vov * vds - 0.5 * vds * vds) * lambda);
+    } else {
+        const double t = 1.0 + lambda * vds;
+        id = 0.5 * kp * vov * vov * t;
+        gm = kp * vov * t;
+        gds = 0.5 * kp * vov * vov * lambda;
+    }
+}
+
+// JFET core (Shockley, vds >= 0, vto usually negative).
+void jfetCore(double vgs, double vds, double vto, double beta, double lambda, double& id,
+              double& gm, double& gds) {
+    const double vov = vgs - vto;
+    if (vov <= 0.0) {
+        id = 0.0;
+        gm = 0.0;
+        gds = 0.0;
+    } else if (vds < vov) {
+        const double t = 1.0 + lambda * vds;
+        id = beta * (2.0 * vov * vds - vds * vds) * t;
+        gm = 2.0 * beta * vds * t;
+        gds = beta * ((2.0 * vov - 2.0 * vds) * t + (2.0 * vov * vds - vds * vds) * lambda);
+    } else {
+        const double t = 1.0 + lambda * vds;
+        id = beta * vov * vov * t;
+        gm = 2.0 * beta * vov * t;
+        gds = beta * vov * vov * lambda;
+    }
+}
+
+// Evaluate a nonlinear device at `st`: terminal currents, virtual
+// linearisation point and Jacobian dI_k / dV(node_j).
+void evalNonlinear(const Element& e, const DeviceState& st, DeviceEval& ev) {
+    ev = DeviceEval{};
+    const double Vt = kThermalVoltage;
+    switch (e.type) {
+    case ElementType::Diode: {
+        ev.n = 2;
+        ev.nodes[0] = e.nodeA;
+        ev.nodes[1] = e.nodeB;
+        ev.vlin[0] = st.v0;
+        ev.vlin[1] = 0.0;
+        const double vd = st.v0;
+        const double id = diodeCurrent(vd, e.diodeIs, e.diodeN) + kGmin * vd;
+        const double gd = diodeConductance(vd, e.diodeIs, e.diodeN) + kGmin;
+        ev.current[0] = id;
+        ev.current[1] = -id;
+        ev.jac[0][0] = gd;
+        ev.jac[0][1] = -gd;
+        ev.jac[1][0] = -gd;
+        ev.jac[1][1] = gd;
+        break;
+    }
+    case ElementType::Bjt: {
+        const double s = e.pnp ? -1.0 : 1.0;
+        const double vbe = st.v0;
+        const double vbc = st.v1;
+        const double e1 = std::exp(clampExpArg(vbe / Vt));
+        const double e2 = std::exp(clampExpArg(vbc / Vt));
+        const double gdF = e.bjtIs / Vt * e1 + kGmin;
+        const double gdR = e.bjtIs / Vt * e2 + kGmin;
+        const double IF = e.bjtIs * (e1 - 1.0) + kGmin * vbe;
+        const double IR = e.bjtIs * (e2 - 1.0) + kGmin * vbc;
+        const double IB = IF / e.bjtBf + IR / e.bjtBr;
+        const double IC = IF - IR * (1.0 + 1.0 / e.bjtBr);
+        const double IE = -(IB + IC);
+        const double aB = gdF / e.bjtBf;
+        const double bB = gdR / e.bjtBr;
+        const double aC = gdF;
+        const double bC = -gdR * (1.0 + 1.0 / e.bjtBr);
+        const double aE = -(aB + aC);
+        const double bE = -(bB + bC);
+
+        ev.n = 3;
+        ev.nodes[0] = e.nodeA;  // collector
+        ev.nodes[1] = e.nodeB;  // base
+        ev.nodes[2] = e.nodeC;  // emitter
+        ev.vlin[0] = s * (vbe - vbc);  // Vc with Ve = 0
+        ev.vlin[1] = s * vbe;          // Vb
+        ev.vlin[2] = 0.0;              // Ve
+        ev.current[0] = s * IC;
+        ev.current[1] = s * IB;
+        ev.current[2] = s * IE;
+
+        // columns: 0 = C(nodeA), 1 = B(nodeB), 2 = E(nodeC)
+        // rows   : 0 = C, 1 = B, 2 = E
+        ev.jac[0][0] = -bC;
+        ev.jac[0][1] = aC + bC;
+        ev.jac[0][2] = -aC;
+        ev.jac[1][0] = -bB;
+        ev.jac[1][1] = aB + bB;
+        ev.jac[1][2] = -aB;
+        ev.jac[2][0] = -bE;
+        ev.jac[2][1] = aE + bE;
+        ev.jac[2][2] = -aE;
+        break;
+    }
+    case ElementType::Mosfet:
+    case ElementType::Jfet: {
+        const double s = e.pnp ? -1.0 : 1.0;
+        const double vgs = st.v0;
+        const double vds = st.v1;
+        double id = 0.0, gm = 0.0, gds = 0.0;
+        const bool mos = (e.type == ElementType::Mosfet);
+        const double vto = s * (mos ? e.mosVto : e.jfetVto);  // effective threshold
+        const double kpar = mos ? e.mosKp : e.jfetBeta;
+        const double lambda = mos ? e.mosLambda : e.jfetLambda;
+        if (vds >= 0.0) {
+            if (mos) mosCore(vgs, vds, vto, kpar, lambda, id, gm, gds);
+            else jfetCore(vgs, vds, vto, kpar, lambda, id, gm, gds);
+        } else {
+            // swap drain/source roles for reverse vds
+            const double vgs2 = vgs - vds;
+            const double vds2 = -vds;
+            double id2 = 0.0, gm2 = 0.0, gds2 = 0.0;
+            if (mos) mosCore(vgs2, vds2, vto, kpar, lambda, id2, gm2, gds2);
+            else jfetCore(vgs2, vds2, vto, kpar, lambda, id2, gm2, gds2);
+            id = -id2;
+            gm = -gm2;
+            gds = gm2 + gds2;
+        }
+        id += kGmin * vds;
+        gds += kGmin;
+
+        ev.n = 3;
+        ev.nodes[0] = e.nodeA;  // drain
+        ev.nodes[1] = e.nodeB;  // gate
+        ev.nodes[2] = e.nodeC;  // source
+        ev.vlin[0] = s * vds;
+        ev.vlin[1] = s * vgs;
+        ev.vlin[2] = 0.0;
+        ev.current[0] = s * id;
+        ev.current[1] = 0.0;
+        ev.current[2] = -s * id;
+
+        // columns: 0 = D, 1 = G, 2 = S
+        ev.jac[0][0] = gds;
+        ev.jac[0][1] = gm;
+        ev.jac[0][2] = -(gm + gds);
+        ev.jac[2][0] = -gds;
+        ev.jac[2][1] = -gm;
+        ev.jac[2][2] = gm + gds;
+        break;
+    }
+    default:
+        break;
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Real MNA assembly + Newton driver (DC / transient)
+// ---------------------------------------------------------------------------
+
+struct TransientCtx {
+    double dt = 0.0;
+    double t = 0.0;
+    bool trap = false;
+    const std::vector<double>* sV = nullptr;  // per-element companion history voltage
+    const std::vector<double>* sI = nullptr;  // per-element companion history current
+};
+
+// Assemble one real MNA system. `nodeGuess` is the linearisation point for
+// nonlinear devices; `swClosed` holds the switch state per element.
+bool solveRealSystem(const std::vector<Element>& elements, int nodeCount, bool dcMode,
+                     const std::vector<double>& nodeGuess,
+                     const std::vector<DeviceState>& devStates,
+                     const std::vector<char>& swClosed, const TransientCtx* tr,
+                     std::vector<double>& outNodeV, std::vector<double>& outX,
+                     std::vector<int>& outBranchIdx) {
+    const int branchCount = countBranches(elements, dcMode);
+    const int size = nodeCount + branchCount;
+    std::vector<std::vector<double>> A(static_cast<std::size_t>(size),
+                                       std::vector<double>(static_cast<std::size_t>(size), 0.0));
+    std::vector<double> rhs(static_cast<std::size_t>(size), 0.0);
+    const std::vector<int> branchIdx = branchIndices(elements, dcMode, nodeCount);
+    const std::size_t nElem = elements.size();
+
+    for (std::size_t i = 0; i < nElem; ++i) {
+        const Element& e = elements[i];
+        switch (e.type) {
+        case ElementType::Resistor:
+            stampConductance(A, e.nodeA, e.nodeB, 1.0 / e.value);
+            break;
+        case ElementType::Capacitor:
+            if (!dcMode && tr) {
+                const double geq = tr->trap ? 2.0 * e.value / tr->dt : e.value / tr->dt;
+                stampConductance(A, e.nodeA, e.nodeB, geq);
+                const double svi = (*tr->sV)[i];
+                const double sii = (*tr->sI)[i];
+                const double ieq = tr->trap ? (geq * svi + sii) : (geq * svi);
+                injectCurrent(rhs, e.nodeA, e.nodeB, ieq);
+            }
+            break;  // open circuit in DC
+        case ElementType::Inductor:
+            if (dcMode) {
+                stampBranch(A, rhs, branchIdx[i], e.nodeA, e.nodeB, 0.0);
+            } else if (tr) {
+                const double geq = tr->trap ? tr->dt / (2.0 * e.value) : tr->dt / e.value;
+                stampConductance(A, e.nodeA, e.nodeB, geq);
+                const double svi = (*tr->sV)[i];
+                const double sii = (*tr->sI)[i];
+                const double ieq = tr->trap ? -(sii + geq * svi) : -sii;
+                injectCurrent(rhs, e.nodeA, e.nodeB, ieq);
+            }
+            break;
+        case ElementType::VoltageSource:
+            stampBranch(A, rhs, branchIdx[i], e.nodeA, e.nodeB,
+                        (dcMode || !tr) ? e.value : sourceValueAt(e, tr->t));
+            break;
+        case ElementType::CurrentSource:
+            injectCurrent(rhs, e.nodeA, e.nodeB,
+                          (dcMode || !tr) ? e.value : sourceValueAt(e, tr->t));
+            break;
+        case ElementType::Vcvs:
+        case ElementType::OpAmp: {
+            const int idx = branchIdx[i];
+            const double gain = (e.type == ElementType::OpAmp && e.value == 0.0) ? 1e6 : e.value;
+            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
+            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
+            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
+            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
+            if (e.ctrlA > 0) A[idx][e.ctrlA - 1] -= gain;
+            if (e.ctrlB > 0) A[idx][e.ctrlB - 1] += gain;
+            rhs[idx] = 0.0;
+            break;
+        }
+        case ElementType::Vccs:
+            stampVccs(A, e.nodeA, e.nodeB, e.ctrlA, e.ctrlB, e.value);
+            break;
+        case ElementType::Cccs: {
+            const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
+            if (e.nodeA > 0) A[e.nodeA - 1][bi] += e.value;
+            if (e.nodeB > 0) A[e.nodeB - 1][bi] -= e.value;
+            break;
+        }
+        case ElementType::Ccvs: {
+            const int idx = branchIdx[i];
+            const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
+            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
+            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
+            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
+            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
+            A[idx][bi] -= e.value;
+            rhs[idx] = 0.0;
+            break;
+        }
+        case ElementType::Switch: {
+            const bool closed = swClosed[i] != 0;
+            const double g = closed ? 1.0 / e.switchRon : 1.0 / e.switchRoff;
+            stampConductance(A, e.nodeA, e.nodeB, g);
+            break;
+        }
+        case ElementType::Diode:
+        case ElementType::Bjt:
+        case ElementType::Mosfet:
+        case ElementType::Jfet: {
+            DeviceEval ev;
+            evalNonlinear(e, devStates[i], ev);
+            for (int k = 0; k < ev.n; ++k) {
+                const int nk = ev.nodes[k];
+                if (nk <= 0) continue;
+                double acc = -ev.current[k];
+                for (int j = 0; j < ev.n; ++j) acc += ev.jac[k][j] * ev.vlin[j];
+                rhs[static_cast<std::size_t>(nk - 1)] += acc;
+                for (int j = 0; j < ev.n; ++j) {
+                    const int nj = ev.nodes[j];
+                    if (nj > 0) A[static_cast<std::size_t>(nk - 1)][static_cast<std::size_t>(nj - 1)] +=
+                                    ev.jac[k][j];
+                }
+            }
+            break;
+        }
+        }
+    }
+
+    std::vector<double> x;
+    if (!solveDense(A, rhs, x)) return false;
+
+    outNodeV.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    for (int n = 1; n <= nodeCount; ++n)
+        outNodeV[static_cast<std::size_t>(n)] = x[static_cast<std::size_t>(n - 1)];
+    outX = std::move(x);
+    outBranchIdx = branchIdx;
+    (void)nodeGuess;
+    return true;
+}
+
+struct RealSolveResult {
+    bool ok = false;
+    std::vector<double> nodeV;       // size nodeCount+1
+    std::vector<double> x;           // raw MNA unknowns
+    std::vector<int> branchIdx;      // per-element branch unknown index (-1)
+    std::vector<char> swClosed;      // final switch states
+};
+
+RealSolveResult solveRealNewton(const std::vector<Element>& elements, int nodeCount, bool dcMode,
+                                const TransientCtx* tr,
+                                const std::vector<double>& initialGuess,
+                                const std::vector<char>& initialSw) {
+    RealSolveResult r;
+    bool hasNl = false;
+    bool hasSw = false;
+    for (const Element& e : elements) {
+        if (isNonlinear(e.type)) hasNl = true;
+        if (e.type == ElementType::Switch) hasSw = true;
+    }
+    const std::size_t nElem = elements.size();
+    std::vector<double> guess = initialGuess;
+    if (static_cast<int>(guess.size()) != nodeCount + 1)
+        guess.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    guess[0] = 0.0;
+    std::vector<char> sw = initialSw;
+    if (sw.size() != nElem) sw.assign(nElem, 0);
+
+    if (!hasNl && !hasSw) {
+        std::vector<DeviceState> devStates(nElem);
+        return [&]() {
+            std::vector<double> nodeV, x;
+            std::vector<int> bi;
+            if (solveRealSystem(elements, nodeCount, dcMode, guess, devStates, sw, tr, nodeV, x,
+                                bi)) {
+                r.ok = true;
+                r.nodeV = std::move(nodeV);
+                r.x = std::move(x);
+                r.branchIdx = std::move(bi);
+                r.swClosed = sw;
+            }
+            return r;
+        }();
+    }
+
+    // Initialise device states from the initial node voltage guess.
+    std::vector<DeviceState> devStates(nElem);
+    for (std::size_t i = 0; i < nElem; ++i) {
+        if (isNonlinear(elements[i].type))
+            devStates[i] = deviceStateFromNodes(elements[i], guess);
+    }
+
+    const int maxIter = 300;
+    for (int iter = 0; iter < maxIter; ++iter) {
+        std::vector<double> newV, x;
+        std::vector<int> bi;
+        if (!solveRealSystem(elements, nodeCount, dcMode, guess, devStates, sw, tr, newV, x, bi))
+            return r;
+
+        bool swChanged = false;
+        for (std::size_t i = 0; i < nElem; ++i) {
+            if (elements[i].type != ElementType::Switch) continue;
+            const Element& e = elements[i];
+            const double vc = nodeVoltage(newV, e.ctrlA) - nodeVoltage(newV, e.ctrlB);
+            char closed;
+            if (e.switchHys > 0.0) {
+                closed = sw[i] ? (vc > e.switchVth - e.switchHys) : (vc > e.switchVth + e.switchHys);
+            } else {
+                closed = (vc > e.switchVth);
+            }
+            if (closed != sw[i]) {
+                sw[i] = closed;
+                swChanged = true;
+            }
+        }
+
+        double maxDiff = 0.0;
+        double maxV = 0.0;
+        for (int n = 1; n <= nodeCount; ++n)
+            maxV = std::max(maxV, std::fabs(newV[static_cast<std::size_t>(n)]));
+        if (hasNl) {
+            for (std::size_t i = 0; i < nElem; ++i) {
+                if (!isNonlinear(elements[i].type)) continue;
+                const DeviceState nst = deviceStateFromNodes(elements[i], newV);
+                maxDiff = std::max(maxDiff, std::fabs(nst.v0 - devStates[i].v0));
+                if (elements[i].type != ElementType::Diode)
+                    maxDiff = std::max(maxDiff, std::fabs(nst.v1 - devStates[i].v1));
+            }
+        }
+        const double tol = 1e-9 * (1.0 + maxV);
+        if (!swChanged && (!hasNl || maxDiff <= tol)) {
+            r.ok = true;
+            r.nodeV = std::move(newV);
+            r.x = std::move(x);
+            r.branchIdx = std::move(bi);
+            r.swClosed = std::move(sw);
+            return r;
+        }
+
+        // Limited state update (SPICE-style junction voltage limiting).
+        for (std::size_t i = 0; i < nElem; ++i) {
+            if (!isNonlinear(elements[i].type)) continue;
+            const DeviceState nst = deviceStateFromNodes(elements[i], newV);
+            auto limitDelta = [](double delta) {
+                if (delta > 0.5) return 0.5;
+                if (delta < -0.5) return -0.5;
+                return delta;
+            };
+            devStates[i].v0 += limitDelta(nst.v0 - devStates[i].v0);
+            if (elements[i].type != ElementType::Diode)
+                devStates[i].v1 += limitDelta(nst.v1 - devStates[i].v1);
+        }
+        for (int n = 1; n <= nodeCount; ++n)
+            guess[static_cast<std::size_t>(n)] = newV[static_cast<std::size_t>(n)];
+    }
+    return r;
+}
+
+// ---------------------------------------------------------------------------
+// Element state extraction
+// ---------------------------------------------------------------------------
+
+ElementState buildElementState(const std::vector<Element>& elements, std::size_t i,
+                               const std::vector<double>& nodeV, const std::vector<double>& x,
+                               const std::vector<int>& branchIdx, const std::vector<char>& swClosed,
+                               const std::vector<double>* reactiveCurrents) {
+    const Element& e = elements[i];
+    auto V = [&](int n) { return nodeVoltage(nodeV, n); };
+    auto branchI = [&](int elemIndex) -> double {
+        if (elemIndex < 0 || static_cast<std::size_t>(elemIndex) >= branchIdx.size()) return 0.0;
+        const int bi = branchIdx[static_cast<std::size_t>(elemIndex)];
+        if (bi < 0 || static_cast<std::size_t>(bi) >= x.size()) return 0.0;
+        return x[static_cast<std::size_t>(bi)];
+    };
+    double ia = 0.0, ib = 0.0, ic = 0.0;
+    bool three = false;
+    switch (e.type) {
+    case ElementType::Resistor:
+        ia = (V(e.nodeA) - V(e.nodeB)) / e.value;
+        ib = -ia;
+        break;
+    case ElementType::Capacitor:
+        ia = reactiveCurrents ? (*reactiveCurrents)[i] : 0.0;
+        ib = -ia;
+        break;
+    case ElementType::Inductor:
+        ia = reactiveCurrents ? (*reactiveCurrents)[i] : branchI(static_cast<int>(i));
+        ib = -ia;
+        break;
+    case ElementType::VoltageSource:
+    case ElementType::Vcvs:
+    case ElementType::Ccvs:
+    case ElementType::OpAmp:
+        ia = branchI(static_cast<int>(i));
+        ib = -ia;
+        break;
+    case ElementType::CurrentSource:
+        ia = -e.value;
+        ib = e.value;
+        break;
+    case ElementType::Vccs:
+        ia = e.value * (V(e.ctrlA) - V(e.ctrlB));
+        ib = -ia;
+        break;
+    case ElementType::Cccs:
+        ia = e.value * branchI(e.ctrlElem);
+        ib = -ia;
+        break;
+    case ElementType::Switch: {
+        const bool closed = swClosed.empty() ? false : (swClosed[i] != 0);
+        const double g = closed ? 1.0 / e.switchRon : 1.0 / e.switchRoff;
+        ia = g * (V(e.nodeA) - V(e.nodeB));
+        ib = -ia;
+        break;
+    }
+    case ElementType::Diode:
+    case ElementType::Bjt:
+    case ElementType::Mosfet:
+    case ElementType::Jfet: {
+        DeviceState ds = deviceStateFromNodes(e, nodeV);
+        DeviceEval ev;
+        evalNonlinear(e, ds, ev);
+        if (ev.n >= 3) three = true;
+        ia = ev.current[0];
+        ib = ev.current[1];
+        if (three) ic = ev.current[2];
+        break;
+    }
+    }
+
+    ElementState st;
+    st.voltage = V(e.nodeA) - V(e.nodeB);
+    st.current = ia;
+    if (three) {
+        st.terminalCurrents = {ia, ib, ic};
+        st.power = V(e.nodeA) * ia + V(e.nodeB) * ib + V(e.nodeC) * ic;
+    } else {
+        st.terminalCurrents = {ia, ib};
+        st.power = V(e.nodeA) * ia + V(e.nodeB) * ib;
+    }
+    return st;
+}
+
+std::vector<ElementState> buildAllElementStates(const std::vector<Element>& elements,
+                                                const std::vector<double>& nodeV,
+                                                const std::vector<double>& x,
+                                                const std::vector<int>& branchIdx,
+                                                const std::vector<char>& swClosed,
+                                                const std::vector<double>* reactiveCurrents) {
+    std::vector<ElementState> out;
+    out.reserve(elements.size());
+    for (std::size_t i = 0; i < elements.size(); ++i)
+        out.push_back(buildElementState(elements, i, nodeV, x, branchIdx, swClosed,
+                                        reactiveCurrents));
+    return out;
+}
+
+std::complex<double> phasor(double mag, double phaseDeg) {
+    const double rad = phaseDeg * kPi / 180.0;
+    return std::complex<double>(mag * std::cos(rad), mag * std::sin(rad));
+}
+
 } // namespace
 
-const char* version() { return "circuit-0.3"; }
+const char* version() { return "circuit-0.4"; }
 
 // ============================================================================
 // Basic analog helpers
@@ -419,27 +1036,54 @@ double cutoffFrequencyRL(double r, double l) {
     return r / (2.0 * kPi * l);
 }
 
-namespace {
-
-// clamped exponent argument for the Shockley law (avoids overflow)
-double diodeExponentArgument(double v, double ideality) {
-    const double a = v / (ideality * kThermalVoltage);
-    if (a > 40.0) return 40.0;
-    if (a < -40.0) return -40.0;
-    return a;
-}
-
-} // namespace
+// ---- diode helpers ----
 
 double diodeCurrent(double v, double saturationCurrent, double ideality) {
     if (ideality <= 0.0) return 0.0;
-    return saturationCurrent * (std::exp(diodeExponentArgument(v, ideality)) - 1.0);
+    const double a = clampExpArg(v / (ideality * kThermalVoltage));
+    return saturationCurrent * (std::exp(a) - 1.0);
 }
 
 double diodeConductance(double v, double saturationCurrent, double ideality) {
     if (ideality <= 0.0) return 0.0;
-    return (saturationCurrent / (ideality * kThermalVoltage)) *
-           std::exp(diodeExponentArgument(v, ideality));
+    const double a = clampExpArg(v / (ideality * kThermalVoltage));
+    return (saturationCurrent / (ideality * kThermalVoltage)) * std::exp(a);
+}
+
+// ---- BJT / MOSFET / JFET helpers ----
+
+double bjtCollectorCurrent(double vbe, double vbc, double saturationCurrent, double forwardBeta,
+                           double reverseBeta) {
+    if (forwardBeta <= 0.0 || reverseBeta <= 0.0) return 0.0;
+    const double e1 = std::exp(clampExpArg(vbe / kThermalVoltage));
+    const double e2 = std::exp(clampExpArg(vbc / kThermalVoltage));
+    const double IF = saturationCurrent * (e1 - 1.0);
+    const double IR = saturationCurrent * (e2 - 1.0);
+    return IF - IR * (1.0 + 1.0 / reverseBeta);
+}
+
+double mosfetDrainCurrent(double vgs, double vds, double vto, double kp, double lambda) {
+    double id = 0.0, gm = 0.0, gds = 0.0;
+    if (vds >= 0.0) {
+        mosCore(vgs, vds, vto, kp, lambda, id, gm, gds);
+    } else {
+        double id2 = 0.0, gm2 = 0.0, gds2 = 0.0;
+        mosCore(vgs - vds, -vds, vto, kp, lambda, id2, gm2, gds2);
+        id = -id2;
+    }
+    return id;
+}
+
+double jfetDrainCurrent(double vgs, double vds, double vto, double beta, double lambda) {
+    double id = 0.0, gm = 0.0, gds = 0.0;
+    if (vds >= 0.0) {
+        jfetCore(vgs, vds, vto, beta, lambda, id, gm, gds);
+    } else {
+        double id2 = 0.0, gm2 = 0.0, gds2 = 0.0;
+        jfetCore(vgs - vds, -vds, vto, beta, lambda, id2, gm2, gds2);
+        id = -id2;
+    }
+    return id;
 }
 
 // ============================================================================
@@ -543,150 +1187,134 @@ Element diode(int a, int b, double saturationCurrent, double ideality) {
     return e;
 }
 
+Element bjt(int c, int b, int eNode, bool pnp, double saturationCurrent, double forwardBeta,
+            double reverseBeta) {
+    Element e;
+    e.type = ElementType::Bjt;
+    e.nodeA = c;
+    e.nodeB = b;
+    e.nodeC = eNode;
+    e.pnp = pnp;
+    e.bjtIs = saturationCurrent;
+    e.bjtBf = forwardBeta;
+    e.bjtBr = reverseBeta;
+    return e;
+}
+
+Element mosfet(int d, int g, int s, bool pmos, double vto, double kp, double lambda) {
+    Element e;
+    e.type = ElementType::Mosfet;
+    e.nodeA = d;
+    e.nodeB = g;
+    e.nodeC = s;
+    e.pnp = pmos;
+    e.mosVto = vto;
+    e.mosKp = kp;
+    e.mosLambda = lambda;
+    return e;
+}
+
+Element jfet(int d, int g, int s, bool pchannel, double vto, double beta, double lambda) {
+    Element e;
+    e.type = ElementType::Jfet;
+    e.nodeA = d;
+    e.nodeB = g;
+    e.nodeC = s;
+    e.pnp = pchannel;
+    e.jfetVto = vto;
+    e.jfetBeta = beta;
+    e.jfetLambda = lambda;
+    return e;
+}
+
+Element vcSwitch(int a, int b, int ctrlA, int ctrlB, double vth, double ron, double roff,
+                 double hys) {
+    Element e;
+    e.type = ElementType::Switch;
+    e.nodeA = a;
+    e.nodeB = b;
+    e.ctrlA = ctrlA;
+    e.ctrlB = ctrlB;
+    e.switchVth = vth;
+    e.switchRon = ron;
+    e.switchRoff = roff;
+    e.switchHys = hys;
+    return e;
+}
+
+Element opamp(int a, int b, int ctrlA, int ctrlB, double gain) {
+    Element e;
+    e.type = ElementType::OpAmp;
+    e.nodeA = a;
+    e.nodeB = b;
+    e.ctrlA = ctrlA;
+    e.ctrlB = ctrlB;
+    e.value = gain;
+    return e;
+}
+
 // ============================================================================
-// DC operating point (MNA)
+// DC operating point (MNA + damped Newton for nonlinear devices)
+// ============================================================================
+
+DcAnalysis dcAnalyze(const std::vector<Element>& elements, int nodeCount) {
+    DcAnalysis res;
+    if (!validateElements(elements, nodeCount)) return res;
+    const std::vector<double> guess(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    const std::vector<char> sw(elements.size(), 0);
+    RealSolveResult sr = solveRealNewton(elements, nodeCount, true, nullptr, guess, sw);
+    if (!sr.ok) return res;
+    res.ok = true;
+    res.nodeVoltages = std::move(sr.nodeV);
+    res.elements = buildAllElementStates(elements, res.nodeVoltages, sr.x, sr.branchIdx,
+                                         sr.swClosed, nullptr);
+    return res;
+}
+
+std::vector<double> dcSolve(const std::vector<Element>& elements, int nodeCount) {
+    DcAnalysis a = dcAnalyze(elements, nodeCount);
+    if (!a.ok) return {};
+    return a.nodeVoltages;
+}
+
+// ============================================================================
+// AC steady state (complex MNA, nonlinear devices linearised at DC op)
 // ============================================================================
 
 namespace {
-
-// Solve one linearised DC MNA system. diodeVoltages holds the assumed diode
-// voltages in element order among Diode elements.
-bool solveDcSystem(const std::vector<Element>& elements, int nodeCount,
-                   const std::vector<double>& diodeVoltages, std::vector<double>& out) {
-    const int branchCount = countBranches(elements, true);
-    const int size = nodeCount + branchCount;
-    std::vector<std::vector<double>> A(static_cast<std::size_t>(size),
-                                       std::vector<double>(static_cast<std::size_t>(size), 0.0));
-    std::vector<double> rhs(static_cast<std::size_t>(size), 0.0);
-    const std::vector<int> branchIdx = branchIndices(elements, true, nodeCount);
-    std::size_t diodeIndex = 0;
-
-    for (std::size_t i = 0; i < elements.size(); ++i) {
-        const Element& e = elements[i];
-        switch (e.type) {
-        case ElementType::Resistor:
-            stampConductance(A, e.nodeA, e.nodeB, 1.0 / e.value);
-            break;
-        case ElementType::Capacitor:
-            break;  // open circuit in DC
-        case ElementType::Inductor:
-            // ideal short: v(a) - v(b) = 0 with an explicit branch current
-            stampBranch(A, rhs, branchIdx[i], e.nodeA, e.nodeB, 0.0);
-            break;
-        case ElementType::VoltageSource:
-            stampBranch(A, rhs, branchIdx[i], e.nodeA, e.nodeB, e.value);
-            break;
-        case ElementType::CurrentSource:
-            injectCurrent(rhs, e.nodeA, e.nodeB, e.value);
-            break;
-        case ElementType::Vcvs: {
-            const int idx = branchIdx[i];
-            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-            if (e.ctrlA > 0) A[idx][e.ctrlA - 1] -= e.value;
-            if (e.ctrlB > 0) A[idx][e.ctrlB - 1] += e.value;
-            rhs[idx] = 0.0;
-            break;
-        }
-        case ElementType::Vccs:
-            stampVccs(A, e.nodeA, e.nodeB, e.ctrlA, e.ctrlB, e.value);
-            break;
-        case ElementType::Cccs: {
-            const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
-            if (e.nodeA > 0) A[e.nodeA - 1][bi] += e.value;
-            if (e.nodeB > 0) A[e.nodeB - 1][bi] -= e.value;
-            break;
-        }
-        case ElementType::Ccvs: {
-            const int idx = branchIdx[i];
-            const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
-            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-            A[idx][bi] -= e.value;
-            rhs[idx] = 0.0;
-            break;
-        }
-        case ElementType::Diode: {
-            const double vd = diodeVoltages[diodeIndex++];
-            const double gr = diodeConductance(vd, e.diodeIs, e.diodeN);
-            const double ir = diodeCurrent(vd, e.diodeIs, e.diodeN);
-            stampConductance(A, e.nodeA, e.nodeB, gr + kGmin);
-            injectCurrent(rhs, e.nodeA, e.nodeB, gr * vd - ir);
-            break;
-        }
-        }
-    }
-
-    std::vector<double> x;
-    if (!solveDense(A, rhs, x)) return false;
-
-    out.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
-    for (int n = 1; n <= nodeCount; ++n) out[static_cast<std::size_t>(n)] = x[n - 1];
-    return true;
-}
-
-} // namespace
-
-std::vector<double> dcSolve(const std::vector<Element>& elements, int nodeCount) {
-    if (!validateElements(elements, nodeCount)) return {};
-
-    std::size_t diodeCount = 0;
-    for (const Element& e : elements)
-        if (e.type == ElementType::Diode) ++diodeCount;
-
-    std::vector<double> diodeV(diodeCount, 0.0);
-    std::vector<double> out;
-    if (diodeCount == 0) {
-        if (!solveDcSystem(elements, nodeCount, diodeV, out)) return {};
-        return out;
-    }
-
-    // Newton-Raphson on the Shockley junctions (damped update for robustness)
-    for (int iter = 0; iter < 100; ++iter) {
-        if (!solveDcSystem(elements, nodeCount, diodeV, out)) return {};
-        double maxDiff = 0.0;
-        double maxV = 0.0;
-        for (int n = 1; n <= nodeCount; ++n)
-            maxV = std::max(maxV, std::fabs(out[static_cast<std::size_t>(n)]));
-        std::size_t k = 0;
-        for (const Element& e : elements) {
-            if (e.type != ElementType::Diode) continue;
-            const double vnew = out[static_cast<std::size_t>(e.nodeA)] -
-                                out[static_cast<std::size_t>(e.nodeB)];
-            maxDiff = std::max(maxDiff, std::fabs(vnew - diodeV[k]));
-            ++k;
-        }
-        if (maxDiff <= 1e-9 * (1.0 + maxV)) return out;
-        k = 0;
-        for (const Element& e : elements) {
-            if (e.type != ElementType::Diode) continue;
-            const double vnew = out[static_cast<std::size_t>(e.nodeA)] -
-                                out[static_cast<std::size_t>(e.nodeB)];
-            double delta = vnew - diodeV[k];
-            if (delta > 0.5) delta = 0.5;
-            else if (delta < -0.5) delta = -0.5;
-            diodeV[k] += delta;
-            ++k;
-        }
-    }
-    return {};
-}
-
-// ============================================================================
-// AC steady state (complex MNA)
-// ============================================================================
-
-std::vector<std::complex<double>> acSolve(const std::vector<Element>& elements,
-                                          int nodeCount, double freq) {
+AcAnalysis acAnalyzeImpl(const std::vector<Element>& elements, int nodeCount, double freq,
+                         const std::vector<double>* opOverride) {
     using C = std::complex<double>;
-    if (!(freq > 0.0) || !std::isfinite(freq)) return {};
-    if (!validateElements(elements, nodeCount)) return {};
+    AcAnalysis res;
+    if (!(freq > 0.0) || !std::isfinite(freq)) return res;
+    if (!validateElements(elements, nodeCount)) return res;
 
     const double w = 2.0 * kPi * freq;
+    const std::size_t nElem = elements.size();
+
+    bool hasNl = false;
+    bool hasSw = false;
+    for (const Element& e : elements) {
+        if (isNonlinear(e.type)) hasNl = true;
+        if (e.type == ElementType::Switch) hasSw = true;
+    }
+    std::vector<double> opV(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    std::vector<char> sw(nElem, 0);
+    if (opOverride) {
+        if (opOverride->size() != static_cast<std::size_t>(nodeCount) + 1) return res;
+        opV = *opOverride;
+        for (std::size_t i = 0; i < nElem; ++i) {
+            if (elements[i].type != ElementType::Switch) continue;
+            const Element& e = elements[i];
+            sw[i] = (nodeVoltage(opV, e.ctrlA) - nodeVoltage(opV, e.ctrlB)) > e.switchVth;
+        }
+    } else if (hasNl || hasSw) {
+        RealSolveResult op = solveRealNewton(elements, nodeCount, true, nullptr, opV, sw);
+        if (!op.ok) return res;
+        opV = op.nodeV;
+        sw = op.swClosed;
+    }
+
     const int branchCount = countBranches(elements, false);
     const int size = nodeCount + branchCount;
     std::vector<std::vector<C>> A(static_cast<std::size_t>(size),
@@ -694,12 +1322,7 @@ std::vector<std::complex<double>> acSolve(const std::vector<Element>& elements,
     std::vector<C> rhs(static_cast<std::size_t>(size), C(0.0, 0.0));
     const std::vector<int> branchIdx = branchIndices(elements, false, nodeCount);
 
-    auto phasor = [](double mag, double phaseDeg) {
-        const double rad = phaseDeg * kPi / 180.0;
-        return C(mag * std::cos(rad), mag * std::sin(rad));
-    };
-
-    for (std::size_t i = 0; i < elements.size(); ++i) {
+    for (std::size_t i = 0; i < nElem; ++i) {
         const Element& e = elements[i];
         switch (e.type) {
         case ElementType::Resistor:
@@ -711,32 +1334,28 @@ std::vector<std::complex<double>> acSolve(const std::vector<Element>& elements,
         case ElementType::Inductor:
             stampConductance(A, e.nodeA, e.nodeB, C(0.0, -1.0 / (w * e.value)));
             break;
-        case ElementType::Diode:
-            return {};  // nonlinear device: linearise it into a resistor first
         case ElementType::VoltageSource: {
             const int idx = branchIdx[i];
-            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-            rhs[idx] = phasor(e.value, e.phaseDeg);
+            stampBranchComplex(A, rhs, idx, e.nodeA, e.nodeB, phasor(e.value, e.phaseDeg));
             break;
         }
         case ElementType::CurrentSource: {
             const C ph = phasor(e.value, e.phaseDeg);
-            if (e.nodeA > 0) rhs[e.nodeA - 1] += ph;
-            if (e.nodeB > 0) rhs[e.nodeB - 1] -= ph;
+            if (e.nodeA > 0) rhs[static_cast<std::size_t>(e.nodeA - 1)] += ph;
+            if (e.nodeB > 0) rhs[static_cast<std::size_t>(e.nodeB - 1)] -= ph;
             break;
         }
-        case ElementType::Vcvs: {
+        case ElementType::Vcvs:
+        case ElementType::OpAmp: {
             const int idx = branchIdx[i];
-            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-            if (e.ctrlA > 0) A[idx][e.ctrlA - 1] -= e.value;
-            if (e.ctrlB > 0) A[idx][e.ctrlB - 1] += e.value;
-            rhs[idx] = C(0.0, 0.0);
+            const double gain = (e.type == ElementType::OpAmp && e.value == 0.0) ? 1e6 : e.value;
+            if (e.nodeA > 0) A[static_cast<std::size_t>(e.nodeA - 1)][static_cast<std::size_t>(idx)] += 1.0;
+            if (e.nodeB > 0) A[static_cast<std::size_t>(e.nodeB - 1)][static_cast<std::size_t>(idx)] -= 1.0;
+            if (e.nodeA > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(e.nodeA - 1)] += 1.0;
+            if (e.nodeB > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(e.nodeB - 1)] -= 1.0;
+            if (e.ctrlA > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(e.ctrlA - 1)] -= gain;
+            if (e.ctrlB > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(e.ctrlB - 1)] += gain;
+            rhs[static_cast<std::size_t>(idx)] = C(0.0, 0.0);
             break;
         }
         case ElementType::Vccs:
@@ -745,210 +1364,241 @@ std::vector<std::complex<double>> acSolve(const std::vector<Element>& elements,
         case ElementType::Cccs: {
             const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
             const C g(e.value, 0.0);
-            if (e.nodeA > 0) A[e.nodeA - 1][bi] += g;
-            if (e.nodeB > 0) A[e.nodeB - 1][bi] -= g;
+            if (e.nodeA > 0) A[static_cast<std::size_t>(e.nodeA - 1)][static_cast<std::size_t>(bi)] += g;
+            if (e.nodeB > 0) A[static_cast<std::size_t>(e.nodeB - 1)][static_cast<std::size_t>(bi)] -= g;
             break;
         }
         case ElementType::Ccvs: {
             const int idx = branchIdx[i];
             const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
-            if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-            if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-            if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-            if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-            A[idx][bi] -= C(e.value, 0.0);
-            rhs[idx] = C(0.0, 0.0);
+            if (e.nodeA > 0) A[static_cast<std::size_t>(e.nodeA - 1)][static_cast<std::size_t>(idx)] += 1.0;
+            if (e.nodeB > 0) A[static_cast<std::size_t>(e.nodeB - 1)][static_cast<std::size_t>(idx)] -= 1.0;
+            if (e.nodeA > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(e.nodeA - 1)] += 1.0;
+            if (e.nodeB > 0) A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(e.nodeB - 1)] -= 1.0;
+            A[static_cast<std::size_t>(idx)][static_cast<std::size_t>(bi)] -= C(e.value, 0.0);
+            rhs[static_cast<std::size_t>(idx)] = C(0.0, 0.0);
+            break;
+        }
+        case ElementType::Switch: {
+            const double g = sw[i] ? 1.0 / e.switchRon : 1.0 / e.switchRoff;
+            stampConductance(A, e.nodeA, e.nodeB, C(g, 0.0));
+            break;
+        }
+        case ElementType::Diode:
+        case ElementType::Bjt:
+        case ElementType::Mosfet:
+        case ElementType::Jfet: {
+            DeviceState ds = deviceStateFromNodes(e, opV);
+            DeviceEval ev;
+            evalNonlinear(e, ds, ev);
+            for (int k = 0; k < ev.n; ++k) {
+                const int nk = ev.nodes[k];
+                if (nk <= 0) continue;
+                for (int j = 0; j < ev.n; ++j) {
+                    const int nj = ev.nodes[j];
+                    if (nj > 0)
+                        A[static_cast<std::size_t>(nk - 1)][static_cast<std::size_t>(nj - 1)] +=
+                            C(ev.jac[k][j], 0.0);
+                }
+            }
+            (void)branchIdx;
             break;
         }
         }
     }
 
     std::vector<C> x;
-    if (!solveDenseComplex(A, rhs, x)) return {};
+    if (!solveDenseComplex(A, rhs, x)) return res;
 
-    std::vector<C> out(static_cast<std::size_t>(nodeCount) + 1, C(0.0, 0.0));
-    for (int n = 1; n <= nodeCount; ++n) out[static_cast<std::size_t>(n)] = x[n - 1];
-    return out;
+    res.nodeVoltages.assign(static_cast<std::size_t>(nodeCount) + 1, C(0.0, 0.0));
+    for (int n = 1; n <= nodeCount; ++n)
+        res.nodeVoltages[static_cast<std::size_t>(n)] = x[static_cast<std::size_t>(n - 1)];
+
+    // ---- element phasor states ----
+    auto V = [&](int n) -> C {
+        return (n > 0 && static_cast<std::size_t>(n) < res.nodeVoltages.size())
+                   ? res.nodeVoltages[static_cast<std::size_t>(n)]
+                   : C(0.0, 0.0);
+    };
+    auto branchI = [&](int elemIndex) -> C {
+        if (elemIndex < 0 || static_cast<std::size_t>(elemIndex) >= branchIdx.size())
+            return C(0.0, 0.0);
+        const int bi = branchIdx[static_cast<std::size_t>(elemIndex)];
+        if (bi < 0 || static_cast<std::size_t>(bi) >= x.size()) return C(0.0, 0.0);
+        return x[static_cast<std::size_t>(bi)];
+    };
+    res.elements.resize(nElem);
+    for (std::size_t i = 0; i < nElem; ++i) {
+        const Element& e = elements[i];
+        C ia(0.0, 0.0), ib(0.0, 0.0), ic(0.0, 0.0);
+        bool three = false;
+        switch (e.type) {
+        case ElementType::Resistor:
+            ia = (V(e.nodeA) - V(e.nodeB)) / e.value;
+            ib = -ia;
+            break;
+        case ElementType::Capacitor:
+            ia = C(0.0, w * e.value) * (V(e.nodeA) - V(e.nodeB));
+            ib = -ia;
+            break;
+        case ElementType::Inductor:
+            ia = (V(e.nodeA) - V(e.nodeB)) / C(0.0, w * e.value);
+            ib = -ia;
+            break;
+        case ElementType::VoltageSource:
+        case ElementType::Vcvs:
+        case ElementType::Ccvs:
+        case ElementType::OpAmp:
+            ia = branchI(static_cast<int>(i));
+            ib = -ia;
+            break;
+        case ElementType::CurrentSource:
+            ia = -phasor(e.value, e.phaseDeg);
+            ib = -ia;
+            break;
+        case ElementType::Vccs:
+            ia = e.value * (V(e.ctrlA) - V(e.ctrlB));
+            ib = -ia;
+            break;
+        case ElementType::Cccs:
+            ia = e.value * branchI(e.ctrlElem);
+            ib = -ia;
+            break;
+        case ElementType::Switch: {
+            const double g = sw[i] ? 1.0 / e.switchRon : 1.0 / e.switchRoff;
+            ia = g * (V(e.nodeA) - V(e.nodeB));
+            ib = -ia;
+            break;
+        }
+        case ElementType::Diode:
+        case ElementType::Bjt:
+        case ElementType::Mosfet:
+        case ElementType::Jfet: {
+            DeviceState ds = deviceStateFromNodes(e, opV);
+            DeviceEval ev;
+            evalNonlinear(e, ds, ev);
+            C cur[3] = {C(0.0, 0.0), C(0.0, 0.0), C(0.0, 0.0)};
+            for (int k = 0; k < ev.n; ++k) {
+                double acc = 0.0;  // linear map J*v (real entries)
+                (void)acc;
+                C sum(0.0, 0.0);
+                for (int j = 0; j < ev.n; ++j)
+                    sum += ev.jac[k][j] * V(ev.nodes[j]);
+                cur[k] = sum;
+            }
+            three = (ev.n >= 3);
+            ia = cur[0];
+            ib = cur[1];
+            if (three) ic = cur[2];
+            break;
+        }
+        }
+        AcElementState st;
+        st.voltage = V(e.nodeA) - V(e.nodeB);
+        st.current = ia;
+        if (three)
+            st.power = V(e.nodeA) * std::conj(ia) + V(e.nodeB) * std::conj(ib) +
+                       V(e.nodeC) * std::conj(ic);
+        else
+            st.power = V(e.nodeA) * std::conj(ia) + V(e.nodeB) * std::conj(ib);
+        res.elements[i] = st;
+    }
+    res.ok = true;
+    return res;
+}
+} // namespace
+
+AcAnalysis acAnalyze(const std::vector<Element>& elements, int nodeCount, double freq) {
+    return acAnalyzeImpl(elements, nodeCount, freq, nullptr);
+}
+
+AcAnalysis acAnalyzeFromOp(const std::vector<Element>& elements, int nodeCount, double freq,
+                           const std::vector<double>& dcOpNodeVoltages) {
+    return acAnalyzeImpl(elements, nodeCount, freq, &dcOpNodeVoltages);
+}
+
+std::vector<std::complex<double>> acSolve(const std::vector<Element>& elements, int nodeCount,
+                                          double freq) {
+    AcAnalysis a = acAnalyze(elements, nodeCount, freq);
+    if (!a.ok) return {};
+    return a.nodeVoltages;
 }
 
 // ============================================================================
 // Transient analysis (companion models, fixed step)
 // ============================================================================
 
-TransientResult transientSolve(const std::vector<Element>& elements, int nodeCount,
-                               double dt, int steps, IntegrationMethod method) {
+TransientResult transientSolve(const std::vector<Element>& elements, int nodeCount, double dt,
+                               int steps, IntegrationMethod method) {
     TransientResult res;
     if (!(dt > 0.0) || !std::isfinite(dt) || steps < 1) return res;
     if (!validateElements(elements, nodeCount)) return res;
 
-    const int branchCount = countBranches(elements, false);
-    const int size = nodeCount + branchCount;
     const std::size_t nElem = elements.size();
     const bool trap = (method == IntegrationMethod::Trapezoidal);
-    const std::vector<int> branchIdx = branchIndices(elements, false, nodeCount);
-
-    std::size_t diodeCount = 0;
-    for (const Element& e : elements)
-        if (e.type == ElementType::Diode) ++diodeCount;
-    std::vector<double> diodeV(diodeCount, 0.0);
 
     // Per-element companion state:
     //   capacitor: sV = v(a)-v(b) at previous step, sI = current a->b
     //   inductor : sV = v(a)-v(b) at previous step, sI = current a->b
     std::vector<double> sV(nElem, 0.0);
     std::vector<double> sI(nElem, 0.0);
+    std::vector<char> sw(nElem, 0);
 
-    res.time.resize(static_cast<std::size_t>(steps) + 1);
+    const std::size_t nTime = static_cast<std::size_t>(steps) + 1;
+    res.time.resize(nTime);
     for (int k = 0; k <= steps; ++k) res.time[static_cast<std::size_t>(k)] = k * dt;
     res.nodeVoltages.assign(static_cast<std::size_t>(nodeCount) + 1,
-                            std::vector<double>(static_cast<std::size_t>(steps) + 1, 0.0));
+                            std::vector<double>(nTime, 0.0));
+    res.elementVoltages.assign(nElem, std::vector<double>(nTime, 0.0));
+    res.elementCurrents.assign(nElem, std::vector<double>(nTime, 0.0));
 
-    auto nodeVoltageAt = [](const std::vector<double>& x, int node) {
-        return (node > 0) ? x[static_cast<std::size_t>(node - 1)] : 0.0;
-    };
+    std::vector<double> prevV(static_cast<std::size_t>(nodeCount) + 1, 0.0);
 
     for (int step = 1; step <= steps; ++step) {
-        const double t = step * dt;
-        std::vector<double> x;
-        bool converged = (diodeCount == 0);
-        const int maxIter = diodeCount ? 100 : 1;
+        TransientCtx tc;
+        tc.dt = dt;
+        tc.t = step * dt;
+        tc.trap = trap;
+        tc.sV = &sV;
+        tc.sI = &sI;
 
-        for (int iter = 0; iter < maxIter; ++iter) {
-            std::vector<std::vector<double>> A(static_cast<std::size_t>(size),
-                                               std::vector<double>(static_cast<std::size_t>(size), 0.0));
-            std::vector<double> rhs(static_cast<std::size_t>(size), 0.0);
-            std::size_t diodeIndex = 0;
-
-            for (std::size_t i = 0; i < nElem; ++i) {
-                const Element& e = elements[i];
-                switch (e.type) {
-                case ElementType::Resistor:
-                    stampConductance(A, e.nodeA, e.nodeB, 1.0 / e.value);
-                    break;
-                case ElementType::Capacitor: {
-                    const double geq = trap ? 2.0 * e.value / dt : e.value / dt;
-                    stampConductance(A, e.nodeA, e.nodeB, geq);
-                    const double ieq = trap ? (geq * sV[i] + sI[i]) : (geq * sV[i]);
-                    injectCurrent(rhs, e.nodeA, e.nodeB, ieq);
-                    break;
-                }
-                case ElementType::Inductor: {
-                    const double geq = trap ? dt / (2.0 * e.value) : dt / e.value;
-                    stampConductance(A, e.nodeA, e.nodeB, geq);
-                    // i_n = i_{n-1} + geq*v_n (+ geq*v_{n-1} for trapezoidal);
-                    // the history current leaves node a, hence negative injection
-                    const double ieq = trap ? -(sI[i] + geq * sV[i]) : -sI[i];
-                    injectCurrent(rhs, e.nodeA, e.nodeB, ieq);
-                    break;
-                }
-                case ElementType::VoltageSource:
-                    stampBranch(A, rhs, branchIdx[i], e.nodeA, e.nodeB, sourceValueAt(e, t));
-                    break;
-                case ElementType::CurrentSource:
-                    injectCurrent(rhs, e.nodeA, e.nodeB, sourceValueAt(e, t));
-                    break;
-                case ElementType::Vcvs: {
-                    const int idx = branchIdx[i];
-                    if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-                    if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-                    if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-                    if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-                    if (e.ctrlA > 0) A[idx][e.ctrlA - 1] -= e.value;
-                    if (e.ctrlB > 0) A[idx][e.ctrlB - 1] += e.value;
-                    rhs[idx] = 0.0;
-                    break;
-                }
-                case ElementType::Vccs:
-                    stampVccs(A, e.nodeA, e.nodeB, e.ctrlA, e.ctrlB, e.value);
-                    break;
-                case ElementType::Cccs: {
-                    const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
-                    if (e.nodeA > 0) A[e.nodeA - 1][bi] += e.value;
-                    if (e.nodeB > 0) A[e.nodeB - 1][bi] -= e.value;
-                    break;
-                }
-                case ElementType::Ccvs: {
-                    const int idx = branchIdx[i];
-                    const int bi = branchIdx[static_cast<std::size_t>(e.ctrlElem)];
-                    if (e.nodeA > 0) A[e.nodeA - 1][idx] += 1.0;
-                    if (e.nodeB > 0) A[e.nodeB - 1][idx] -= 1.0;
-                    if (e.nodeA > 0) A[idx][e.nodeA - 1] += 1.0;
-                    if (e.nodeB > 0) A[idx][e.nodeB - 1] -= 1.0;
-                    A[idx][bi] -= e.value;
-                    rhs[idx] = 0.0;
-                    break;
-                }
-                case ElementType::Diode: {
-                    const double vd = diodeV[diodeIndex++];
-                    const double gr = diodeConductance(vd, e.diodeIs, e.diodeN);
-                    const double ir = diodeCurrent(vd, e.diodeIs, e.diodeN);
-                    stampConductance(A, e.nodeA, e.nodeB, gr + kGmin);
-                    injectCurrent(rhs, e.nodeA, e.nodeB, gr * vd - ir);
-                    break;
-                }
-                }
-            }
-
-            if (!solveDense(A, rhs, x)) return TransientResult{};
-            if (diodeCount == 0) {
-                converged = true;
-                break;
-            }
-
-            // Newton convergence check + damped junction update
-            double maxDiff = 0.0;
-            double maxV = 0.0;
-            for (int n = 1; n <= nodeCount; ++n)
-                maxV = std::max(maxV, std::fabs(x[static_cast<std::size_t>(n - 1)]));
-            std::size_t k = 0;
-            for (const Element& e : elements) {
-                if (e.type != ElementType::Diode) continue;
-                const double vnew = nodeVoltageAt(x, e.nodeA) - nodeVoltageAt(x, e.nodeB);
-                maxDiff = std::max(maxDiff, std::fabs(vnew - diodeV[k]));
-                ++k;
-            }
-            if (maxDiff <= 1e-9 * (1.0 + maxV)) {
-                converged = true;
-                break;
-            }
-            k = 0;
-            for (const Element& e : elements) {
-                if (e.type != ElementType::Diode) continue;
-                const double vnew = nodeVoltageAt(x, e.nodeA) - nodeVoltageAt(x, e.nodeB);
-                double delta = vnew - diodeV[k];
-                if (delta > 0.5) delta = 0.5;
-                else if (delta < -0.5) delta = -0.5;
-                diodeV[k] += delta;
-                ++k;
-            }
-        }
-        if (!converged) return TransientResult{};
+        RealSolveResult sr = solveRealNewton(elements, nodeCount, false, &tc, prevV, sw);
+        if (!sr.ok) return TransientResult{};
+        sw = sr.swClosed;
 
         for (int n = 1; n <= nodeCount; ++n)
             res.nodeVoltages[static_cast<std::size_t>(n)][static_cast<std::size_t>(step)] =
-                x[static_cast<std::size_t>(n - 1)];
+                sr.nodeV[static_cast<std::size_t>(n)];
 
         // advance reactive element states
         for (std::size_t i = 0; i < nElem; ++i) {
             const Element& e = elements[i];
             if (e.type != ElementType::Capacitor && e.type != ElementType::Inductor) continue;
-            const double va = (e.nodeA > 0) ? x[e.nodeA - 1] : 0.0;
-            const double vb = (e.nodeB > 0) ? x[e.nodeB - 1] : 0.0;
+            const double va = nodeVoltage(sr.nodeV, e.nodeA);
+            const double vb = nodeVoltage(sr.nodeV, e.nodeB);
             const double vNew = va - vb;
             if (e.type == ElementType::Capacitor) {
                 const double geq = trap ? 2.0 * e.value / dt : e.value / dt;
-                const double iNew = trap ? (geq * (vNew - sV[i]) - sI[i])
-                                         : (geq * (vNew - sV[i]));
+                const double iNew =
+                    trap ? (geq * (vNew - sV[i]) - sI[i]) : (geq * (vNew - sV[i]));
                 sV[i] = vNew;
                 sI[i] = iNew;
             } else {
                 const double geq = trap ? dt / (2.0 * e.value) : dt / e.value;
-                const double iNew = trap ? (sI[i] + geq * (vNew + sV[i]))
-                                         : (sI[i] + geq * vNew);
+                const double iNew = trap ? (sI[i] + geq * (vNew + sV[i])) : (sI[i] + geq * vNew);
                 sV[i] = vNew;
                 sI[i] = iNew;
             }
         }
+
+        // record element states at this step
+        const std::vector<ElementState> states = buildAllElementStates(
+            elements, sr.nodeV, sr.x, sr.branchIdx, sw, &sI);
+        for (std::size_t i = 0; i < nElem && i < states.size(); ++i) {
+            res.elementVoltages[i][static_cast<std::size_t>(step)] = states[i].voltage;
+            res.elementCurrents[i][static_cast<std::size_t>(step)] = states[i].current;
+        }
+        prevV = sr.nodeV;
     }
 
     res.ok = true;
@@ -959,8 +1609,8 @@ TransientResult transientSolve(const std::vector<Element>& elements, int nodeCou
 // Thevenin equivalent
 // ============================================================================
 
-TheveninResult thevenin(const std::vector<Element>& elements, int nodeCount,
-                        int outA, int outB) {
+TheveninResult thevenin(const std::vector<Element>& elements, int nodeCount, int outA,
+                        int outB) {
     TheveninResult res;
     if (!validNode(outA, nodeCount) || !validNode(outB, nodeCount) || outA == outB) return res;
     if (!validateElements(elements, nodeCount)) return res;

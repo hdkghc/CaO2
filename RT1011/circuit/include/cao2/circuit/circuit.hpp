@@ -1,7 +1,7 @@
 /** @file include/cao2/circuit/circuit.hpp
  *  @brief Analog circuit simulation: scalar helpers, MNA DC/AC/transient solver
  *  @author hdkghc
- *  @version 0.3
+ *  @version 0.4
  *  Copyright (C) 2026 hdkghc (peitongxin@outlook.com)
 
     This program is free software: you can redistribute it and/or modify
@@ -102,6 +102,17 @@ double diodeCurrent(double v, double saturationCurrent = 1e-14, double ideality 
 /// small-signal conductance dI/dV
 double diodeConductance(double v, double saturationCurrent = 1e-14, double ideality = 1.0);
 
+// ---- BJT / MOSFET / JFET scalar drain/collector current helpers ----
+/// NPN Ebers-Moll collector current for junction voltages vbe, vbc
+double bjtCollectorCurrent(double vbe, double vbc, double saturationCurrent = 1e-14,
+                           double forwardBeta = 100.0, double reverseBeta = 1.0);
+/// Level-1 NMOS drain current (vgs, vds relative to source)
+double mosfetDrainCurrent(double vgs, double vds, double vto = 1.0, double kp = 2e-5,
+                          double lambda = 0.0);
+/// N-channel JFET drain current (Shockley model, vto < 0)
+double jfetDrainCurrent(double vgs, double vds, double vto = -2.0, double beta = 1e-4,
+                        double lambda = 0.0);
+
 // ============================================================================
 // 2. Netlist-level linear solver (Modified Nodal Analysis)
 // ----------------------------------------------------------------------------
@@ -116,10 +127,23 @@ double diodeConductance(double v, double saturationCurrent = 1e-14, double ideal
 //             the controlling current.
 //   * Ccvs  : V(nodeA) - V(nodeB) = value * I(ctrlElem).
 //   * Diode : anode = nodeA, cathode = nodeB; Shockley model with the
-//             parameters diodeIs / diodeN (solved by Newton-Raphson in
-//             dcSolve / transientSolve; acSolve does not accept diodes —
-//             linearise them into a resistor first).
+//             parameters diodeIs / diodeN.
+//   * Bjt   : nodeA = collector, nodeB = base, nodeC = emitter; Ebers-Moll
+//             with bjtIs / bjtBf / bjtBr, pnp = true for PNP.
+//   * Mosfet: nodeA = drain, nodeB = gate, nodeC = source; level-1 model with
+//             mosVto (positive NMOS, negative PMOS) / mosKp / mosLambda.
+//   * Jfet  : nodeA = drain, nodeB = gate, nodeC = source; Shockley model with
+//             jfetVto (negative for N-channel) / jfetBeta / jfetLambda.
+//   * Switch: voltage-controlled switch between nodeA/nodeB; closed when
+//             V(ctrlA)-V(ctrlB) > switchVth (with switchHys hysteresis); uses
+//             switchRon / switchRoff.
+//   * OpAmp : ideal op-amp, output between nodeA and nodeB driven so that
+//             V(nodeA)-V(nodeB) = value * (V(ctrlA)-V(ctrlB)); no rail clamp.
 //   * Capacitor / Inductor: `value` is C (F) / L (H).
+// Nonlinear devices (Diode/Bjt/Mosfet/Jfet) are solved with a damped
+// Newton-Raphson loop; switches are resolved by iterating their state.
+// acSolve linearises every nonlinear device around the DC operating point
+// (small-signal model).
 // dcSolve    : capacitors open, inductors short, sources at their DC value.
 // acSolve    : phasors at frequency `freq` (>0); sources use amplitude `value`
 //              and phase `phaseDeg`; reactances j*w*L and 1/(j*w*C).
@@ -139,6 +163,11 @@ enum class ElementType {
     Cccs,
     Ccvs,
     Diode,
+    Bjt,
+    Mosfet,
+    Jfet,
+    Switch,
+    OpAmp,
 };
 
 /// time-domain waveform of an independent source (ignored by DC / AC analysis)
@@ -176,6 +205,31 @@ struct Element {
     // ---- diode model (Shockley) ----
     double diodeIs = 1e-14;  ///< saturation current (A)
     double diodeN = 1.0;     ///< ideality factor
+
+    // ---- multi-terminal devices ----
+    int nodeC = 0;          ///< third terminal: BJT emitter, MOSFET/JFET source
+    bool pnp = false;       ///< true for PNP BJT / PMOS / P-channel JFET
+
+    // ---- BJT (Ebers-Moll) ----
+    double bjtIs = 1e-14;   ///< transport saturation current (A)
+    double bjtBf = 100.0;   ///< forward beta
+    double bjtBr = 1.0;     ///< reverse beta
+
+    // ---- MOSFET (level 1) ----
+    double mosVto = 1.0;    ///< threshold voltage (NMOS +, PMOS -)
+    double mosKp = 2e-5;    ///< transconductance parameter (A/V^2)
+    double mosLambda = 0.0; ///< channel-length modulation (1/V)
+
+    // ---- JFET (Shockley) ----
+    double jfetVto = -2.0;  ///< pinch-off voltage (negative for N-channel)
+    double jfetBeta = 1e-4; ///< transconductance parameter (A/V^2)
+    double jfetLambda = 0.0;
+
+    // ---- voltage-controlled switch ----
+    double switchRon = 1.0;   ///< on resistance (ohm)
+    double switchRoff = 1e9;  ///< off resistance (ohm)
+    double switchVth = 0.5;   ///< threshold control voltage (V)
+    double switchHys = 0.0;   ///< hysteresis half-band (V)
 };
 
 /// element factory helpers (aggregate construction sugar)
@@ -190,6 +244,68 @@ Element cccs(int a, int b, int ctrlElem, double gain);
 Element ccvs(int a, int b, int ctrlElem, double rm);
 /// diode: anode = a, cathode = b
 Element diode(int a, int b, double saturationCurrent = 1e-14, double ideality = 1.0);
+/// BJT: c = collector, b = base, e = emitter
+Element bjt(int c, int b, int e, bool pnp = false, double saturationCurrent = 1e-14,
+            double forwardBeta = 100.0, double reverseBeta = 1.0);
+/// MOSFET level 1: d = drain, g = gate, s = source
+Element mosfet(int d, int g, int s, bool pmos = false, double vto = 1.0, double kp = 2e-5,
+               double lambda = 0.0);
+/// JFET: d = drain, g = gate, s = source
+Element jfet(int d, int g, int s, bool pchannel = false, double vto = -2.0,
+             double beta = 1e-4, double lambda = 0.0);
+/// voltage-controlled switch between a and b, controlled by V(ctrlA)-V(ctrlB)
+Element vcSwitch(int a, int b, int ctrlA, int ctrlB, double vth = 0.5, double ron = 1.0,
+                 double roff = 1e9, double hys = 0.0);
+/// ideal op-amp: output V(a)-V(b) = gain * (V(ctrlA)-V(ctrlB))
+Element opamp(int a, int b, int ctrlA, int ctrlB, double gain = 1e6);
+
+// ============================================================================
+// Detailed analysis results (node voltages + every element's V/I/P)
+// ============================================================================
+
+/// Electrical state of one element at an operating point.
+/// Sign convention: `current` is the current flowing into nodeA through the
+/// element (passive sign convention), `voltage = V(nodeA) - V(nodeB)` and
+/// `power` is the absorbed power (sum over all terminals for multi-terminal
+/// devices). `terminalCurrents` holds the current entering each terminal in
+/// order [nodeA, nodeB, (nodeC)].
+struct ElementState {
+    double voltage = 0.0;
+    double current = 0.0;
+    double power = 0.0;
+    std::vector<double> terminalCurrents;
+};
+
+struct DcAnalysis {
+    bool ok = false;
+    std::vector<double> nodeVoltages;      ///< size nodeCount+1, [0] = 0 V
+    std::vector<ElementState> elements;    ///< one entry per element
+};
+
+/// Full DC operating point (Newton-solved when nonlinear devices are present).
+DcAnalysis dcAnalyze(const std::vector<Element>& elements, int nodeCount);
+
+struct AcElementState {
+    std::complex<double> voltage{0.0, 0.0};
+    std::complex<double> current{0.0, 0.0};  ///< phasor into nodeA
+    std::complex<double> power{0.0, 0.0};    ///< absorbed complex power V*conj(I)
+};
+
+struct AcAnalysis {
+    bool ok = false;
+    std::vector<std::complex<double>> nodeVoltages;
+    std::vector<AcElementState> elements;
+};
+
+/// Full AC steady state at `freq` (Hz); nonlinear devices are linearised at
+/// the DC operating point.
+AcAnalysis acAnalyze(const std::vector<Element>& elements, int nodeCount, double freq);
+
+/// AC analysis with an explicit DC operating point (node voltages size
+/// nodeCount+1) used to linearise nonlinear devices / resolve switches. Useful
+/// when the AC source amplitudes differ from the DC source values.
+AcAnalysis acAnalyzeFromOp(const std::vector<Element>& elements, int nodeCount, double freq,
+                           const std::vector<double>& dcOpNodeVoltages);
 
 /// DC operating point: node voltages (size nodeCount+1, [0] = 0 V).
 /// Returns an empty vector when the circuit is invalid or singular.
@@ -209,6 +325,8 @@ struct TransientResult {
     bool ok = false;
     std::vector<double> time;                       ///< time points t = 0..steps*dt
     std::vector<std::vector<double>> nodeVoltages;  ///< [node][time index]
+    std::vector<std::vector<double>> elementVoltages;  ///< [element][time index]
+    std::vector<std::vector<double>> elementCurrents;  ///< [element][time index]
 };
 
 /// Transient analysis of a linear circuit with zero initial state.

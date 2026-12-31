@@ -146,11 +146,22 @@ Netlist parseNetlist(const std::string& text) {
         }
     }
 
-    struct DiodeModel {
+    struct ModelDef {
+        std::string type;  // d, npn, pnp, nmos, pmos, njf, pjf, sw
         double is = 1e-14;
         double n = 1.0;
+        double bf = 100.0;
+        double br = 1.0;
+        double vto = 1.0;
+        double kp = 2e-5;
+        double lambda = 0.0;
+        double beta = 1e-4;
+        double ron = 1.0;
+        double roff = 1e9;
+        double vth = 0.5;
+        double hys = 0.0;
     };
-    std::map<std::string, DiodeModel> models;
+    std::map<std::string, ModelDef> models;
 
     struct PendingCtrl {
         std::size_t elemIndex;
@@ -235,9 +246,15 @@ Netlist parseNetlist(const std::string& text) {
                 net.tranStep = step;
                 net.tranStop = stop;
             } else if (head == ".model") {
-                if (tok.size() < 4) return fail(L.line, ".model needs: name type parameters");
-                if (tok[2] != "d") return fail(L.line, "only diode models (.model name d(...)) are supported");
-                DiodeModel m;
+                if (tok.size() < 3) return fail(L.line, ".model needs: name type [parameters]");
+                const std::string& mtype = tok[2];
+                if (mtype != "d" && mtype != "npn" && mtype != "pnp" && mtype != "nmos" &&
+                    mtype != "pmos" && mtype != "njf" && mtype != "pjf" && mtype != "sw")
+                    return fail(L.line, "unsupported model type '" + mtype + "'");
+                ModelDef m;
+                m.type = mtype;
+                if (mtype == "pmos") m.vto = -1.0;
+                else if (mtype == "njf" || mtype == "pjf") m.vto = -2.0;
                 for (std::size_t k = 3; k < tok.size(); ++k) {
                     const std::size_t eq = tok[k].find('=');
                     if (eq == std::string::npos)
@@ -246,9 +263,30 @@ Netlist parseNetlist(const std::string& text) {
                     double val = 0.0;
                     if (!parseNumber(tok[k].substr(eq + 1), val))
                         return fail(L.line, "bad model parameter value '" + tok[k] + "'");
-                    if (key == "is") m.is = val;
-                    else if (key == "n") m.n = val;
-                    else return fail(L.line, "unsupported diode model parameter '" + key + "'");
+                    bool okKey = false;
+                    if (mtype == "d") {
+                        if (key == "is") { m.is = val; okKey = true; }
+                        else if (key == "n") { m.n = val; okKey = true; }
+                    } else if (mtype == "npn" || mtype == "pnp") {
+                        if (key == "is") { m.is = val; okKey = true; }
+                        else if (key == "bf") { m.bf = val; okKey = true; }
+                        else if (key == "br") { m.br = val; okKey = true; }
+                    } else if (mtype == "nmos" || mtype == "pmos") {
+                        if (key == "vto") { m.vto = val; okKey = true; }
+                        else if (key == "kp") { m.kp = val; okKey = true; }
+                        else if (key == "lambda") { m.lambda = val; okKey = true; }
+                    } else if (mtype == "njf" || mtype == "pjf") {
+                        if (key == "vto") { m.vto = val; okKey = true; }
+                        else if (key == "beta") { m.beta = val; okKey = true; }
+                        else if (key == "lambda") { m.lambda = val; okKey = true; }
+                    } else if (mtype == "sw") {
+                        if (key == "ron") { m.ron = val; okKey = true; }
+                        else if (key == "roff") { m.roff = val; okKey = true; }
+                        else if (key == "vth" || key == "vt") { m.vth = val; okKey = true; }
+                        else if (key == "hys") { m.hys = val; okKey = true; }
+                    }
+                    if (!okKey)
+                        return fail(L.line, "unsupported model parameter '" + key + "' for " + mtype);
                 }
                 models[tok[1]] = m;
             } else if (head == ".print" || head == ".plot" || head == ".options" ||
@@ -354,6 +392,77 @@ Netlist parseNetlist(const std::string& text) {
             if (tok.size() >= 4) pendingModels.push_back(PendingModel{idx, tok[3], L.line});
             break;
         }
+        case 'q': {
+            if (tok.size() < 4) return fail(L.line, "incomplete BJT card " + head);
+            const int c = nodeIndex(tok[1]);
+            const int b = nodeIndex(tok[2]);
+            const int en = nodeIndex(tok[3]);
+            SpiceElement se;
+            se.name = head;
+            se.element = bjt(c, b, en);
+            const std::size_t idx = net.elements.size();
+            net.elements.push_back(se);
+            if (tok.size() >= 5) pendingModels.push_back(PendingModel{idx, tok[4], L.line});
+            break;
+        }
+        case 'm': {
+            if (tok.size() < 5) return fail(L.line, "incomplete MOSFET card " + head);
+            const int d = nodeIndex(tok[1]);
+            const int g = nodeIndex(tok[2]);
+            const int sn = nodeIndex(tok[3]);
+            std::string modelName;
+            if (tok.size() == 5) modelName = tok[4];
+            else modelName = tok[5];  // Mname d g s bulk model
+            SpiceElement se;
+            se.name = head;
+            se.element = mosfet(d, g, sn);
+            const std::size_t idx = net.elements.size();
+            net.elements.push_back(se);
+            pendingModels.push_back(PendingModel{idx, modelName, L.line});
+            break;
+        }
+        case 'j': {
+            if (tok.size() < 5) return fail(L.line, "incomplete JFET card " + head);
+            const int d = nodeIndex(tok[1]);
+            const int g = nodeIndex(tok[2]);
+            const int sn = nodeIndex(tok[3]);
+            SpiceElement se;
+            se.name = head;
+            se.element = jfet(d, g, sn);
+            const std::size_t idx = net.elements.size();
+            net.elements.push_back(se);
+            pendingModels.push_back(PendingModel{idx, tok[4], L.line});
+            break;
+        }
+        case 's': {
+            if (tok.size() < 6) return fail(L.line, "incomplete switch card " + head);
+            const int a = nodeIndex(tok[1]);
+            const int b = nodeIndex(tok[2]);
+            const int ca = nodeIndex(tok[3]);
+            const int cb = nodeIndex(tok[4]);
+            SpiceElement se;
+            se.name = head;
+            se.element = vcSwitch(a, b, ca, cb);
+            const std::size_t idx = net.elements.size();
+            net.elements.push_back(se);
+            pendingModels.push_back(PendingModel{idx, tok[5], L.line});
+            break;
+        }
+        case 'o': {
+            if (tok.size() < 5) return fail(L.line, "incomplete op-amp card " + head);
+            const int a = nodeIndex(tok[1]);
+            const int b = nodeIndex(tok[2]);
+            const int ca = nodeIndex(tok[3]);
+            const int cb = nodeIndex(tok[4]);
+            double gain = 1e6;
+            if (tok.size() >= 6 && !parseNumber(tok[5], gain))
+                return fail(L.line, "bad gain in op-amp " + head);
+            SpiceElement se;
+            se.name = head;
+            se.element = opamp(a, b, ca, cb, gain);
+            net.elements.push_back(se);
+            break;
+        }
         case 'e':
         case 'g': {
             if (tok.size() < 6) return fail(L.line, "incomplete dependent source " + head);
@@ -399,13 +508,75 @@ Netlist parseNetlist(const std::string& text) {
         net.elements[pc.elemIndex].element.ctrlElem = found;
     }
 
-    // ---- resolve diode model references ----
+    // ---- resolve device model references ----
     for (const PendingModel& pm : pendingModels) {
-        const auto it = models.find(pm.modelName);
-        if (it == models.end())
-            return fail(pm.line, "unknown diode model: " + pm.modelName);
-        net.elements[pm.elemIndex].element.diodeIs = it->second.is;
-        net.elements[pm.elemIndex].element.diodeN = it->second.n;
+        const std::string& mn = pm.modelName;
+        ModelDef m;
+        bool found = false;
+        const auto it = models.find(mn);
+        if (it != models.end()) {
+            m = it->second;
+            found = true;
+        } else if (mn == "npn" || mn == "pnp") {
+            m.type = mn;
+            m.is = 1e-14;
+            m.bf = 100.0;
+            m.br = 1.0;
+            found = true;
+        } else if (mn == "nmos" || mn == "pmos") {
+            m.type = mn;
+            m.vto = (mn == "pmos") ? -1.0 : 1.0;
+            m.kp = 2e-5;
+            found = true;
+        } else if (mn == "njf" || mn == "pjf") {
+            m.type = mn;
+            m.vto = -2.0;
+            m.beta = 1e-4;
+            found = true;
+        }
+        if (!found) return fail(pm.line, "unknown model: " + mn);
+        Element& e = net.elements[pm.elemIndex].element;
+        switch (e.type) {
+        case ElementType::Diode:
+            if (m.type != "d") return fail(pm.line, "model '" + mn + "' is not a diode model");
+            e.diodeIs = m.is;
+            e.diodeN = m.n;
+            break;
+        case ElementType::Bjt:
+            if (m.type != "npn" && m.type != "pnp")
+                return fail(pm.line, "model '" + mn + "' is not a BJT model");
+            e.pnp = (m.type == "pnp");
+            e.bjtIs = m.is;
+            e.bjtBf = m.bf;
+            e.bjtBr = m.br;
+            break;
+        case ElementType::Mosfet:
+            if (m.type != "nmos" && m.type != "pmos")
+                return fail(pm.line, "model '" + mn + "' is not a MOSFET model");
+            e.pnp = (m.type == "pmos");
+            e.mosVto = m.vto;
+            e.mosKp = m.kp;
+            e.mosLambda = m.lambda;
+            break;
+        case ElementType::Jfet:
+            if (m.type != "njf" && m.type != "pjf")
+                return fail(pm.line, "model '" + mn + "' is not a JFET model");
+            e.pnp = (m.type == "pjf");
+            e.jfetVto = m.vto;
+            e.jfetBeta = m.beta;
+            e.jfetLambda = m.lambda;
+            break;
+        case ElementType::Switch:
+            if (m.type != "sw")
+                return fail(pm.line, "model '" + mn + "' is not a switch model");
+            e.switchRon = m.ron;
+            e.switchRoff = m.roff;
+            e.switchVth = m.vth;
+            e.switchHys = m.hys;
+            break;
+        default:
+            break;
+        }
     }
 
     net.ok = true;
@@ -427,13 +598,14 @@ SpiceResult runNetlist(const Netlist& netlist) {
     const bool runOp = netlist.hasOp || !any;
 
     if (runOp) {
-        const std::vector<double> v = dcSolve(elems, nodeCount);
-        if (v.empty()) {
+        const DcAnalysis op = dcAnalyze(elems, nodeCount);
+        if (!op.ok) {
             res.error = "operating point failed (singular or invalid circuit)";
             return res;
         }
         res.hasOp = true;
-        res.op = v;
+        res.op = op.nodeVoltages;
+        res.opElements = op.elements;
     }
 
     // ---- .dc sweep ----
@@ -463,12 +635,12 @@ SpiceResult runNetlist(const Netlist& netlist) {
             std::vector<Element> e = elems;
             e[static_cast<std::size_t>(idx)].value = val;
             e[static_cast<std::size_t>(idx)].waveform = Waveform::Dc;
-            const std::vector<double> v = dcSolve(e, nodeCount);
-            if (v.empty()) {
+            const DcAnalysis a = dcAnalyze(e, nodeCount);
+            if (!a.ok) {
                 res.error = "dc sweep failed at value " + std::to_string(val);
                 return res;
             }
-            res.dc.push_back(DcPoint{val, v});
+            res.dc.push_back(DcPoint{val, a.nodeVoltages, a.elements});
         }
     }
 
@@ -505,28 +677,26 @@ SpiceResult runNetlist(const Netlist& netlist) {
                 }
             }
         }
-        // small-signal linearisation of diodes around the DC operating point
-        std::vector<Element> acBase = elems;
-        bool hasDiode = false;
+        // nonlinear devices are linearised around the DC operating point
+        auto isNonlinearOrSwitch = [](ElementType t) {
+            return t == ElementType::Diode || t == ElementType::Bjt ||
+                   t == ElementType::Mosfet || t == ElementType::Jfet ||
+                   t == ElementType::Switch;
+        };
+        bool hasNl = false;
         for (const Element& e : elems)
-            if (e.type == ElementType::Diode) hasDiode = true;
-        if (hasDiode) {
-            const std::vector<double> op = dcSolve(elems, nodeCount);
-            if (op.empty()) {
+            if (isNonlinearOrSwitch(e.type)) hasNl = true;
+        std::vector<double> dcOp;
+        if (hasNl) {
+            const DcAnalysis opa = dcAnalyze(elems, nodeCount);
+            if (!opa.ok) {
                 res.error = "ac linearisation failed (dc operating point is singular)";
                 return res;
             }
-            for (std::size_t i = 0; i < acBase.size(); ++i) {
-                const Element& e = elems[i];
-                if (e.type != ElementType::Diode) continue;
-                const double vd = op[static_cast<std::size_t>(e.nodeA)] -
-                                  op[static_cast<std::size_t>(e.nodeB)];
-                const double g = diodeConductance(vd, e.diodeIs, e.diodeN) + 1e-12;
-                acBase[i] = resistor(e.nodeA, e.nodeB, 1.0 / g);
-            }
+            dcOp = opa.nodeVoltages;
         }
         for (double f : freqs) {
-            std::vector<Element> e = acBase;
+            std::vector<Element> e = elems;
             for (std::size_t i = 0; i < e.size(); ++i) {
                 const ElementType st = netlist.elements[i].element.type;
                 if (st == ElementType::VoltageSource || st == ElementType::CurrentSource) {
@@ -535,12 +705,13 @@ SpiceResult runNetlist(const Netlist& netlist) {
                     e[i].waveform = Waveform::Dc;
                 }
             }
-            const std::vector<std::complex<double>> v = acSolve(e, nodeCount, f);
-            if (v.empty()) {
+            AcAnalysis a = hasNl ? acAnalyzeFromOp(e, nodeCount, f, dcOp)
+                                 : acAnalyze(e, nodeCount, f);
+            if (!a.ok) {
                 res.error = "ac analysis failed at " + std::to_string(f) + " Hz";
                 return res;
             }
-            res.ac.push_back(AcPoint{f, v});
+            res.ac.push_back(AcPoint{f, a.nodeVoltages, a.elements});
         }
     }
 

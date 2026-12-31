@@ -7,7 +7,7 @@ target_compile_options(cao2_circuit PRIVATE -Wall -Wextra)
 
 # host-side test suites (registered with the top-level ctest runner)
 if(CAO2_BUILD_CAS_TESTS)
-    foreach(test_name test_circuit_analog test_circuit_spice)
+    foreach(test_name test_circuit_analog test_circuit_spice test_circuit_devices)
         if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/tests/${test_name}.cpp)
             add_executable(${test_name} tests/${test_name}.cpp)
             target_link_libraries(${test_name} PRIVATE cao2_circuit)

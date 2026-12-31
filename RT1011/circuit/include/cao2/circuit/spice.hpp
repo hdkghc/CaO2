@@ -43,7 +43,16 @@ namespace spice {
  *   Fname n+ n- Vname gain                    CCCS (controlling V source)
  *   Hname n+ n- Vname rm                      CCVS (controlling V source)
  *   Dname n+ n- [model]                       diode (Shockley, defaults Is=1e-14, n=1)
- *   .model name d(is=... n=...)               diode model parameters
+ *   Qname c b e [model]                       BJT (Ebers-Moll; model npn / pnp)
+ *   Mname d g s [bulk] model                  MOSFET level 1 (model nmos / pmos)
+ *   Jname d g s model                         JFET (Shockley; model njf / pjf)
+ *   Sname n+ n- nc+ nc- model                 voltage-controlled switch (model sw)
+ *   Oname out+ out- in+ in- [gain]            ideal op-amp (default gain 1e6)
+ *   .model name d(is=... n=...)               diode model
+ *   .model name npn|pnp(is=... bf=... br=...) BJT model
+ *   .model name nmos|pmos(vto=... kp=... lambda=...)  MOSFET model
+ *   .model name njf|pjf(vto=... beta=... lambda=...)  JFET model
+ *   .model name sw(ron=... roff=... vth=... hys=...)  switch model
  *   .op
  *   .dc src start stop step
  *   .ac lin|dec|oct points fstart fstop
@@ -100,22 +109,25 @@ Netlist parseNetlist(const std::string& text);
 
 struct DcPoint {
     double sweepValue = 0.0;
-    std::vector<double> nodeVoltages;  ///< size nodeCount()+1, [0] = 0
+    std::vector<double> nodeVoltages;      ///< size nodeCount()+1, [0] = 0
+    std::vector<ElementState> elements;    ///< element V/I/P at this point
 };
 
 struct AcPoint {
     double freq = 0.0;
     std::vector<std::complex<double>> nodeVoltages;
+    std::vector<AcElementState> elements;  ///< element phasor V/I/P at this frequency
 };
 
 struct SpiceResult {
     bool ok = false;
     std::string error;
     bool hasOp = false;
-    std::vector<double> op;         ///< .op node voltages (size nodes)
-    std::vector<DcPoint> dc;        ///< .dc sweep points
-    std::vector<AcPoint> ac;        ///< .ac sweep points
-    TransientResult tran;           ///< .tran result (tran.ok when run)
+    std::vector<double> op;                ///< .op node voltages (size nodes)
+    std::vector<ElementState> opElements;  ///< .op element V/I/P
+    std::vector<DcPoint> dc;               ///< .dc sweep points
+    std::vector<AcPoint> ac;               ///< .ac sweep points
+    TransientResult tran;                  ///< .tran result (tran.ok when run)
 };
 
 /// Run every analysis directive present in the netlist (default: .op).
