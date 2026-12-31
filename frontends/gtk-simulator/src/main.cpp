@@ -331,9 +331,19 @@ void onPlotExport(GtkWidget* parent, gpointer /*data*/) {
 
 GtkWidget* g_circuitNetlist = nullptr;
 GtkWidget* g_circuitOutput = nullptr;
+GtkWidget* g_circuitExample = nullptr;
 
 void onCircuitRun(GtkWidget* /*w*/, gpointer /*data*/) {
     setText(g_circuitOutput, runCircuit(getText(g_circuitNetlist)));
+}
+
+void onCircuitLoadExample(GtkWidget* /*w*/, gpointer /*data*/) {
+    const int idx = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitExample));
+    const std::string text = cao2::gui::circuitExample(idx);
+    if (!text.empty()) {
+        setText(g_circuitNetlist, text);
+        setText(g_circuitOutput, "");
+    }
 }
 
 // ---- Statistics tab ----
@@ -434,6 +444,9 @@ int runSelfTest() {
     check(minimizeDigital(2, {2, 3}) == "A", "digital qm");
     check(describeGate("xor", 2).find("0 0 | 0") != std::string::npos, "digital gate");
     check(describeGate("bad", 2).find("未知") != std::string::npos, "digital gate error");
+    check(cao2::gui::circuitExampleNames().size() == 9, "circuit examples");
+    check(cao2::gui::circuitExample(0).find("R1") != std::string::npos, "circuit example text");
+    check(cao2::gui::circuitExample(99).empty(), "circuit example bounds");
     check(!cao2::plotting::sampleFunction("sin(x)", {-3.14, 3.14, -1, 1}, 32).empty(),
           "plotting sample");
     return fail == 0 ? 0 : 1;
@@ -510,7 +523,15 @@ int main(int argc, char* argv[]) {
         GtkWidget* netlist = makeTextArea(TRUE, kExampleNetlist);
         GtkWidget* run = gtk_button_new_with_label("运行网表");
         g_signal_connect(run, "clicked", G_CALLBACK(onCircuitRun), nullptr);
-        gtk_box_pack_start(GTK_BOX(page), row({run}), FALSE, FALSE, 0);
+        GtkWidget* examples = gtk_combo_box_text_new();
+        for (const std::string& name : cao2::gui::circuitExampleNames()) {
+            gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(examples), name.c_str());
+        }
+        gtk_combo_box_set_active(GTK_COMBO_BOX(examples), 0);
+        GtkWidget* loadBtn = gtk_button_new_with_label("载入示例");
+        g_signal_connect(loadBtn, "clicked", G_CALLBACK(onCircuitLoadExample), nullptr);
+        g_circuitExample = examples;
+        gtk_box_pack_start(GTK_BOX(page), row({examples, loadBtn, run}), FALSE, FALSE, 0);
         GtkWidget* paned = gtk_paned_new(GTK_ORIENTATION_VERTICAL);
         gtk_paned_pack1(GTK_PANED(paned), netlist, TRUE, TRUE);
         g_circuitOutput = makeTextArea(FALSE, "");

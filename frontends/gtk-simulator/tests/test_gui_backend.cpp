@@ -64,6 +64,20 @@ int main() {
     CHECK(runCircuit("V1 a 0 DC 1\nR1 a 0 1k\n.config bad\n.end\n").find("解析错误") !=
           std::string::npos);
 
+    // built-in circuit examples all parse and run without errors
+    const std::vector<std::string> names = circuitExampleNames();
+    CHECK(names.size() == 9);
+    CHECK(circuitExample(-1).empty());
+    CHECK(circuitExample(9).empty());
+    for (size_t i = 0; i < names.size(); ++i) {
+        const std::string text = circuitExample(static_cast<int>(i));
+        CHECK(!text.empty());
+        CHECK(has(text, ".end"));
+        const std::string out = runCircuit(text);
+        CHECK(out.find("错误") == std::string::npos);
+        CHECK(!out.empty());
+    }
+
     // number parsing
     std::string err;
     CHECK(parseNumbers("1, 2 3\n4", &err) == (std::vector<double>{1, 2, 3, 4}));
@@ -80,6 +94,7 @@ int main() {
     CHECK(has(st, "均值 = 2.5"));
     CHECK(has(st, "中位数 = 2.5"));
     CHECK(has(st, "线性趋势"));
+    CHECK(has(st, "均值 95% 置信区间"));
     CHECK(has(describeStats(""), "请输入数据"));
     CHECK(has(describeStats("1 abc"), "无法解析"));
     CHECK(has(describeStats("5"), "均值 = 5"));

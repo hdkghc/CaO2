@@ -50,6 +50,11 @@ std::string minimizeDigital(int nVars, const std::vector<unsigned>& minterms);
 /// and/or/not/nand/nor/xor/xnor
 std::string describeGate(const std::string& gate, int inputCount);
 
+/// built-in SPICE example names (same set as the circuit CLI)
+std::vector<std::string> circuitExampleNames();
+/// netlist text of the index-th example (empty for an invalid index)
+std::string circuitExample(int index);
+
 } // namespace gui
 } // namespace cao2
 #endif

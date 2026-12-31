@@ -191,6 +191,10 @@ std::string describeStats(const std::string& dataText) {
        << "\n";
     os << "偏度 = " << fmt(s.skewness) << "  峰度(超额) = " << fmt(s.kurtosis) << "\n";
     if (xs.size() >= 2) {
+        const IntervalEstimate ci = meanConfidenceInterval(xs, 0.95);
+        if (ci.ok) {
+            os << "均值 95% 置信区间: [" << fmt(ci.lower) << ", " << fmt(ci.upper) << "]\n";
+        }
         const LinearFit fit = linearRegression(
             [&]() {
                 std::vector<double> idx(xs.size());
@@ -267,6 +271,111 @@ std::string describeGate(const std::string& gate, int inputCount) {
         os << "| " << row.back() << "\n";
     }
     return os.str();
+}
+
+namespace {
+
+struct CircuitExample {
+    const char* name;
+    const char* netlist;
+};
+
+const CircuitExample kCircuitExamples[] = {
+    {"rc_lowpass",
+     "* RC low-pass filter\n"
+     "V1 in 0 DC 5 AC 1\n"
+     "R1 in out 1k\n"
+     "C1 out 0 1u\n"
+     ".op\n"
+     ".ac dec 10 10 10k\n"
+     ".tran 50u 5m\n"
+     ".end\n"},
+    {"divider",
+     "* resistive divider\n"
+     "V1 in 0 12\n"
+     "R1 in out 4.7k\n"
+     "R2 out 0 10k\n"
+     ".op\n"
+     ".end\n"},
+    {"bjt_ce",
+     "* NPN common-emitter amplifier\n"
+     "VCC vcc 0 10\n"
+     "VIN in 0 DC 2 AC 0.01\n"
+     "RB in b 47k\n"
+     "RC vcc c 2.2k\n"
+     "RE e 0 470\n"
+     "Q1 c b e qn\n"
+     ".model qn npn(is=1e-14 bf=150 br=1)\n"
+     ".op\n"
+     ".ac dec 5 100 1meg\n"
+     ".end\n"},
+    {"mosfet_cs",
+     "* NMOS common-source stage\n"
+     "VDD vdd 0 10\n"
+     "VGG g 0 DC 3 AC 0.01\n"
+     "RD vdd d 1k\n"
+     "M1 d g 0 nmod\n"
+     ".model nmod nmos(vto=1 kp=1m lambda=0.01)\n"
+     ".op\n"
+     ".ac dec 5 100 1meg\n"
+     ".end\n"},
+    {"halfwave",
+     "* half-wave rectifier\n"
+     "V1 in 0 SIN(0 5 1k)\n"
+     "RS in a 10\n"
+     "D1 a out\n"
+     "C1 out 0 10u\n"
+     "RL out 0 10k\n"
+     ".tran 10u 5m\n"
+     ".end\n"},
+    {"rlc",
+     "* series RLC resonance\n"
+     "V1 in 0 AC 1\n"
+     "R1 in a 10\n"
+     "L1 a b 1m\n"
+     "C1 b 0 1u\n"
+     ".ac dec 20 100 100k\n"
+     ".end\n"},
+    {"switch",
+     "* voltage-controlled switch\n"
+     "V1 in 0 10\n"
+     "VC ctrl 0 5\n"
+     "S1 in out ctrl 0 sw1\n"
+     "R1 out 0 1k\n"
+     ".model sw1 sw(ron=1 roff=1e9 vth=2)\n"
+     ".op\n"
+     ".end\n"},
+    {"opamp",
+     "* inverting op-amp\n"
+     "V1 in 0 1\n"
+     "R1 in n1 1k\n"
+     "R2 n1 out 10k\n"
+     "O1 out 0 0 n1 1e6\n"
+     ".op\n"
+     ".end\n"},
+    {"jfet_cs",
+     "* N-JFET stage\n"
+     "VDD vdd 0 10\n"
+     "VG g 0 0\n"
+     "RD vdd d 1k\n"
+     "J1 d g 0 jm\n"
+     ".model jm njf(vto=-2 beta=1e-4 lambda=0)\n"
+     ".op\n"
+     ".end\n"},
+};
+
+} // namespace
+
+std::vector<std::string> circuitExampleNames() {
+    std::vector<std::string> out;
+    for (const CircuitExample& ex : kCircuitExamples) out.push_back(ex.name);
+    return out;
+}
+
+std::string circuitExample(int index) {
+    const int count = static_cast<int>(sizeof(kCircuitExamples) / sizeof(kCircuitExamples[0]));
+    if (index < 0 || index >= count) return std::string();
+    return kCircuitExamples[index].netlist;
 }
 
 } // namespace gui
