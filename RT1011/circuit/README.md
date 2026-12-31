@@ -1,63 +1,101 @@
 # circuit 模块
 
-**模拟电路**仿真模块：闭式公式 + 改进节点法（MNA）网络求解器 + **SPICE 风格网表**（`.op` / `.dc` / `.ac` / `.tran`，受控源与二极管）。纯 C++17，平台无关，GTK 模拟器与 RT1011 固件共用。基础数字电路已拆分为独立模块 [`../digital`](../digital/README.md)。
+**模拟电路**仿真模块：闭式公式 + 改进节点法（MNA）网络求解器 + **SPICE 风格网表**（`.op` / `.dc` / `.ac` / `.tran`）+ 交互式终端 CLI。纯 C++17，平台无关，GTK 模拟器与 RT1011 固件共用。基础数字电路已拆分为独立模块 [`../digital`](../digital/README.md)。
 
 ## 接口
 
-- `include/cao2/circuit/circuit.hpp` — 公式、元件/网表结构与 MNA 求解器（命名空间 `cao2::circuit`）
+- `include/cao2/circuit/circuit.hpp` — 公式、元件/网表结构、MNA 求解器与详细结果类型（命名空间 `cao2::circuit`）
 - `include/cao2/circuit/spice.hpp` — SPICE 网表解析与运行（命名空间 `cao2::circuit::spice`）
+- `tools/circuit_cli.cpp` — Linux 终端交互程序 `cao2-circuit-cli`
 
-## 模拟电路（circuit.hpp）
+## 支持的器件
 
-**闭式公式**
+| 类型 | SPICE 卡 | `.model` | 说明 |
+| --- | --- | --- | --- |
+| 电阻 | `Rname n1 n2 R` | — | 线性 |
+| 电容 | `Cname n1 n2 C` | — | DC 开路；AC `jωC`；暂态伴随模型 |
+| 电感 | `Lname n1 n2 L` | — | DC 短路；AC `jωL`；暂态伴随模型 |
+| 独立电压源 | `Vname n+ n- [DC] v [AC mag [phase]] [SIN(..)] [PULSE(..)]` | — | 支持 DC/AC/SIN/PULSE |
+| 独立电流源 | `Iname n+ n- ...` | — | 同上 |
+| VCVS / VCCS | `Ename` / `Gname` | — | 压控电压/电流源 |
+| CCCS / CCVS | `Fname` / `Hname` | — | 流控源，控制源可为前向引用 |
+| 二极管 | `Dname n+ n- [model]` | `d(is=.. n=..)` | Shockley，牛顿法 |
+| BJT | `Qname c b e [model]` | `npn/pnp(is=.. bf=.. br=..)` | Ebers-Moll 注入模型 |
+| MOSFET | `Mname d g s [bulk] model` | `nmos/pmos(vto=.. kp=.. lambda=..)` | Level-1（Shockley 沟道） |
+| JFET | `Jname d g s model` | `njf/pjf(vto=.. beta=.. lambda=..)` | Shockley 结型场效应 |
+| 压控开关 | `Sname n+ n- nc+ nc- model` | `sw(ron=.. roff=.. vth=.. hys=..)` | 阈值 + 可选迟滞，迭代求解状态 |
+| 理想运放 | `Oname out+ out- in+ in- [gain]` | — | 高增益线性模型（默认 1e6，无饱和限幅） |
 
-- 串并联等效：`seriesResistance` / `parallelResistance` / `seriesCapacitance` / `parallelCapacitance` / `seriesInductance` / `parallelInductance`
-- 分压/分流/功率/有效值：`voltageDivider`、`currentDivider`、`dcPower`、`rmsFromPeak`
-- 一阶暂态解析式：`rcStep`、`rcDischarge`、`rlStep`、`rlDecay`、`rcTimeConstant`、`rlTimeConstant`
-- 交流/阻抗/RLC：`capacitiveReactance`、`inductiveReactance`、`impedance`、`impedancePhaseDeg`、`impedanceComplex`、`resonantFrequency`、`seriesRlcDampingRatio`、`seriesRlcQuality`、`parallelRlcQuality`、`cutoffFrequencyRC`、`cutoffFrequencyRL`
-- 二极管：`diodeCurrent`、`diodeConductance`（Shockley 模型，Vt = 25.852 mV @300K）
+暂未实现：传输线 `T`、耦合电感/变压器 `K`、子电路 `.subckt/X`、行为源 `B`、Gummel-Poon/BSIM 高级模型、器件噪声与温度扫描。
 
-**网络级求解器（改进节点法 MNA）**
+## 求解器与完整信息输出
 
-节点 `1..nodeCount`，节点 `0` 为参考地。元件用工厂函数组装：`resistor`、`capacitor`、`inductor`、`voltageSource`、`currentSource`、`vcvs`、`vccs`、`cccs`、`ccvs`、`diode`。
+**求解器**
 
-- `dcSolve(elements, nodeCount)` — 直流工作点：电容开路、电感短路，支持独立源、E/G/F/H 四类受控源；二极管用阻尼牛顿法求解
-- `acSolve(elements, nodeCount, freq)` — 正弦稳态相量（复数节点电压，支持源相位 `phaseDeg`）；二极管需先线性化（`acSolve` 不接受 `Diode` 元件）
-- `transientSolve(elements, nodeCount, dt, steps, method)` — 线性/二极管电路暂态，零初始状态，后向欧拉/梯形法；独立源按 `Waveform`（`Dc` / `Sine` / `Pulse`）逐时步取值，二极管每步牛顿迭代
+- `dcAnalyze(elements, nodeCount)` → `DcAnalysis{ok, nodeVoltages, elements}`
+- `acAnalyze(elements, nodeCount, freq)` → `AcAnalysis{ok, nodeVoltages, elements}`；`acAnalyzeFromOp` 可指定 DC 工作点
+- `transientSolve(elements, nodeCount, dt, steps, method)` → `TransientResult{ok, time, nodeVoltages, elementVoltages, elementCurrents}`
+- 兼容简写：`dcSolve` / `acSolve` 仍返回节点电压向量
 - `thevenin(elements, nodeCount, outA, outB)` — 戴维南等效（独立源置零，保留受控源）
 
-约定：电压源 `V(a)-V(b)=value`；电流源向 nodeA 注入 `value`、从 nodeB 流出；VCVS `V(a)-V(b)=value*(V(ctrlA)-V(ctrlB))`；VCCS 电流 `a→b = value*(V(ctrlA)-V(ctrlB))`；CCCS/CCVS 由 `ctrlElem`（受控电压源在 `elements` 中的下标）的支路电流控制；二极管阳极为 `nodeA`、阴极为 `nodeB`，参数 `diodeIs`/`diodeN`。非法或奇异返回空向量 / `ok=false`。
+DC 与 AC 的每个器件都给出 `ElementState` / `AcElementState`：
 
-## SPICE 风格网表（spice.hpp）
+- `voltage`：`V(nodeA) - V(nodeB)`
+- `current`：流入 nodeA 的电流（吸收功率参考方向；电压源输出时 `current` 为负）
+- `power`：吸收功率（DC 为实数，AC 为复功率 `V·conj(I)`）
+- `terminalCurrents`：各端子电流：BJT 为 `[Ic, Ib, Ie]`，MOSFET/JFET 为 `[Id, Ig, Is]`，两端器件为 `[IA, IB]`
+
+瞬态结果按时间步记录所有节点电压、器件电压与器件电流（`[element][time index]`）。
+
+非线性器件（二极管/BJT/MOSFET/JFET）统一用带限步的阻尼牛顿法求解；开关状态在迭代中根据控制电压翻转；AC 分析在工作点对非线性器件做小信号线性化。
+
+**约定与公式**
+
+- 电压源 `V(a)-V(b)=value`；电流源向 nodeA 注入 `value`、从 nodeB 流出
+- VCVS / 运放：`V(a)-V(b) = value*(V(ctrlA)-V(ctrlB))`
+- VCCS：`a→b` 电流 `= gm*(V(ctrlA)-V(ctrlB))`；CCCS/CCVS 由 `ctrlElem` 索引控制
+- 二极管/BJT/MOSFET/JFET 端子：见上表（`nodeA/nodeB/nodeC`）
+- 开关：`V(ctrlA)-V(ctrlB) > vth` 时闭合（`hys > 0` 时带迟滞）
+- 闭合公式：串并联等效、分压/分流、RC/RL 解析暂态、容抗/感抗/复阻抗、谐振频率、Q/阻尼比、截止频率；新增 `bjtCollectorCurrent`、`mosfetDrainCurrent`、`jfetDrainCurrent`
+
+## SPICE 网表
 
 ```
 * RC 低通滤波
-V1 in 0 DC 5
+V1 in 0 DC 5 AC 1
 R1 in out 1k
 C1 out 0 1u
 .op
+.ac dec 10 10 10k
+.tran 50u 5m
 .end
 ```
 
 - 大小写不敏感；`*` 整行注释、`;` 行内注释、`+` 续行；`0` / `gnd` 为地；工程后缀 `t g meg k m u n p f`（`1k=1e3`、`1meg=1e6`、`1m=1e-3`，尾部单位字母忽略）
-- 元件卡：
-  - `Rname n1 n2 value`、`Cname n1 n2 value`、`Lname n1 n2 value`
-  - `Vname/I name n+ n- [DC] value [AC mag [phase]] [SIN(vo va freq)] [PULSE(v1 v2 td tr tf pw per)]`
-  - `Ename n+ n- nc+ nc- gain`（VCVS）、`Gname n+ n- nc+ nc- gm`（VCCS）
-  - `Fname n+ n- Vname gain`（CCCS）、`Hname n+ n- Vname rm`（CCVS，支持前向引用）
-  - `Dname n+ n- [model]`（二极管）
-- 模型：`.model name d(is=... n=...)`
-- 分析指令：
-  - `.op`（无任何分析指令时默认执行）
-  - `.dc src start stop step`（扫描独立源 DC 值）
-  - `.ac lin|dec|oct points fstart fstop`（频域扫描，二极管在 DC 工作点线性化）
-  - `.tran step stop`（梯形法瞬态）
-- 解析：`parseNetlist(text)` → `Netlist`（`ok`/`errorLine`/`error`、`nodes`、`elements`、`findNode`/`findElement`）
-- 运行：`runNetlist(net)` / `runSpice(text)` → `SpiceResult`（`op`、`dc`、`ac`、`tran`）
+- 分析指令：`.op`（默认）、`.dc src start stop step`、`.ac lin|dec|oct points fstart fstop`、`.tran step stop`
+- `parseNetlist(text)` → `Netlist`（`ok`/`errorLine`/`error`、`nodes`、`elements`、`findNode`/`findElement`）
+- `runNetlist(net)` / `runSpice(text)` → `SpiceResult`：`op` + `opElements`、`dc`（每点含 `elements`）、`ac`（每点含 `elements` 相量）、`tran`（含器件电压/电流）
+
+## 交互式终端 CLI（Linux）
+
+构建后运行：
+
+```bash
+./build/RT1011/circuit/cao2-circuit-cli
+```
+
+启动后输入 `help` 查看命令，`examples` 列出 9 个内置示例（RC 低通、BJT 共射、MOSFET 共源、二极管整流、RLC 谐振、开关、运放、JFET 等），`example 1` 载入即可用 `op` / `ac` / `tran` / `dc` 或 `run` 试算。
+
+常用查询：
+
+- `op` 打印全部节点电压与每个器件的 V/I/P/端子电流；`v [节点]`、`i <器件>`、`p <器件>`、`terms <器件>`、`kcl`
+- `dc <源> <起> <止> <步>`；`dcelem <器件>` 查看扫值对应的 V/I/P
+- `ac <lin|dec|oct> <点> <f1> <f2>`；`acnode <节点>`、`acelem <器件>`
+- `tran <步长> <停止>`；`tnode <节点> [条数]`、`telem <器件> [条数]`
+- `export [op|dc|ac|tran] <文件.csv>` 导出全部节点与器件数据（CSV）
+- `load <文件>` / `paste` 载入自己的 SPICE 网表；`netlist` / `list` 查看摘要
 
 ## 构建与测试
-
-顶层构建自动加入 `cao2_circuit` 与两个测试套件：
 
 ```bash
 cd CaO2 && cmake -S . -B build && cmake --build build -j
@@ -66,8 +104,10 @@ ctest --test-dir build --output-on-failure
 
 - `tests/test_circuit_analog.cpp` — 公式、DC/AC/暂态 MNA、戴维南、受控源、二极管非线性与整流
 - `tests/test_circuit_spice.cpp` — 网表解析/后缀/续行/错误行号、`.op/.dc/.ac/.tran`、SIN/PULSE、E/G/F/H、`.model` 与二极管
+- `tests/test_circuit_devices.cpp` — 全量 V/I/P/端子电流信息、BJT/MOSFET/JFET/开关/运放、SPICE 新卡与模型校验
+- `test_circuit_cli` — 交互 CLI 冒烟测试（载入示例、op、导出 CSV）
 
 ## 状态
 
-- 阶段：模拟 + SPICE 网表已实现（2 个主机测试套件，随顶层 ctest 运行）
+- 阶段：模拟器件（线性 + 非线性 + 开关 + 运放）、SPICE 网表、完整 V/I/P 信息输出与交互 CLI 已实现（4 个测试，随顶层 ctest 运行）
 - 版权：GPLv3，hdkghc

@@ -35,7 +35,7 @@ CaO2/
 │   ├── statistics/           统计（描述统计/分位数/回归/直方图，1 测试）
 │   ├── distribution/         概率分布（pdf/cdf/分位数 + 采样，1 测试）
 │   ├── plotting/             绘图（表达式求值/函数/参数/极坐标采样/刻度/像素映射，1 测试）
-│   ├── circuit/              电路模拟（MNA + SPICE 网表 + 二极管，2 测试）
+│   ├── circuit/              电路模拟（MNA + SPICE 网表 + BJT/MOSFET/JFET/开关/运放 + CLI，4 测试）
 │   └── digital/              基础数字电路（门/加法器/MUX/触发器/QM 最小化，1 测试）
 ├── GD32/                     控制核
 │   └── vm/                   ASM 指令集 + 栈式 VM（翻译执行，GD32 固件组件）
@@ -54,7 +54,7 @@ CaO2/
 |---|---|---|
 | hardware | 原理图层完成 | KiCad 10；PCB 布局与 EXMC 布线进行中 |
 | RT1011/cas | 可用，测试全过 | 19/19 套件 |
-| RT1011/circuit | 可用，测试全过 | 2/2 套件：模拟电路（公式 + MNA DC/AC/暂态/戴维南 + SPICE 网表 `.op/.dc/.ac/.tran`、E/G/F/H 受控源、SIN/PULSE、二极管牛顿法） |
+| RT1011/circuit | 可用，测试全过 | 4/4 套件：公式 + MNA DC/AC/暂态/戴维南 + SPICE 网表（R/C/L/V/I/E/G/F/H/D/Q/M/J/S/O，`.op/.dc/.ac/.tran`）+ 全量 V/I/P 信息 + Linux 交互 CLI `cao2-circuit-cli` |
 | RT1011/digital | 可用，测试全过 | 1/1 套件：逻辑门/真值表、加法器、MUX/DEMUX/译码、锁存/触发器、QM 最小化 |
 | RT1011/statistics | 可用，测试全过 | 1/1 套件：均值/方差/分位数/IQR/偏度峰度、协方差/相关系数/Spearman、线性/多项式/指数/幂回归、直方图/频数表、滑动平均/秩/Z 分数 |
 | RT1011/distribution | 可用，测试全过 | 1/1 套件：正态/均匀/指数/二项/泊松/几何/负二项/超几何/伽马/卡方/t/F/对数正态/Logistic/Beta 的 pdf/pmf/cdf/分位数 + 固定种子采样 |
@@ -83,7 +83,7 @@ CaO2/
 5. **图用稠密矩阵存储**（`vector<vector<Rational>>`），不要用 AST 节点模拟图。
 6. **计算模块平台无关**：放 `RT1011/` 各子目录，GTK 与固件共用同一套代码。
 7. **池大小**：`CAS_POOL_SIZE` 编译期可配（默认 4096，固件 8192）；经 `ExptreePool::setBacking()` 路由 PSRAM。
-8. **测试门槛**：修改后必须顶层全新构建 + `ctest` 全过（当前 25/25：CAS 19 + circuit 2 + digital 1 + statistics 1 + distribution 1 + plotting 1），`test_memory` 池归零；不达标不提交。
+8. **测试门槛**：修改后必须顶层全新构建 + `ctest` 全过（当前 27/27：CAS 19 + circuit 4 + digital 1 + statistics 1 + distribution 1 + plotting 1），`test_memory` 池归零；不达标不提交。
 9. **提交纪律**：`build*` 目录已被 .gitignore 忽略，不提交构建产物；
    `hardware/CaO2/` 下 `Flori-KiCad-Library/`、`devices/`、`fp-lib-table` 是既有未跟踪文件，与软件无关，勿动。
 10. **先读再改**：改模块前先读其头文件契约与现有测试。
@@ -92,7 +92,7 @@ CaO2/
 
 ```bash
 mkdir build && cd build
-cmake ..                                   # 默认：计算核心 + 25 主机测试
+cmake ..                                   # 默认：计算核心 + 27 主机测试
 cmake --build . -j1 && ctest --output-on-failure
 
 # 方向 1：GTK 图形化模拟器
@@ -120,7 +120,7 @@ cmake -DCAO2_BUILD_VM_TOOLS=ON .. && cmake --build . -j1 --target vm-demo sdk2as
 **P1 — 补齐计算器功能**（用户持续补充）
 - statistics / distribution / plotting 已从骨架补全为完整模块（描述统计+回归+直方图；
   15 类分布 pdf/cdf/分位数 + 采样；自包含表达式求值 + 函数/参数/极坐标采样 + 刻度 + 像素映射）。
-  circuit 后续扩展（BJT、`.subckt` 等）、digital 门级网表仿真；
+  circuit 后续扩展（`.subckt`、传输线/耦合电感等）、digital 门级网表仿真；
   化学模块已按用户要求移除（原目录与引用一并删除）
 - CAS 对齐 LMCAS：Sylvester 结式、Gröbner 基、Hensel 提升、Berlekamp、区间算术、
   假设系统、不等式求解、复分析/留数、向量微积分、矩阵分解、数值积分、级数引擎

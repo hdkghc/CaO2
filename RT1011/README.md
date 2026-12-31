@@ -19,7 +19,7 @@ RT1011/
 ├── statistics/  统计（描述统计/回归/直方图，详见 statistics/README.md）
 ├── distribution/ 概率分布（pdf/cdf/分位数 + 采样，详见 distribution/README.md）
 ├── plotting/    绘图（表达式求值/采样/刻度/像素映射，详见 plotting/README.md）
-├── circuit/     模拟电路模块（公式 + MNA + SPICE 网表 + 二极管，详见 circuit/README.md）
+├── circuit/     模拟电路模块（公式 + MNA + SPICE 网表 + 全器件 + CLI，详见 circuit/README.md）
 └── digital/     基础数字电路模块（门/加法器/触发器/QM 最小化，详见 digital/README.md）
 ```
 
@@ -40,7 +40,7 @@ mkdir build && cd build
 cmake .. && cmake --build . -j1 && ctest
 ```
 
-主机侧 25 个测试套件（CAS 19 + circuit 2 + digital 1 + statistics 1 + distribution 1 + plotting 1）覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
+主机侧 27 个测试套件（CAS 19 + circuit 4 + digital 1 + statistics 1 + distribution 1 + plotting 1）覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
 极限、ODE、内存守护、SPICE 电路仿真、二极管非线性、基础数字电路、统计回归、概率分布与绘图采样等；目标平台部署说明见 `cas/README.md`。
 
 ## 设计约定

@@ -17,7 +17,7 @@ CaO2 (Calcium Dioxide) 是双核异构架构的高性能图形计算器：把**�
 | [RT1011/statistics/](RT1011/statistics/README.md) | 统计：描述统计/分位数/回归/直方图（1 个测试套件） |
 | [RT1011/distribution/](RT1011/distribution/README.md) | 概率分布：pdf/cdf/分位数 + 采样（1 个测试套件） |
 | [RT1011/plotting/](RT1011/plotting/README.md) | 绘图：表达式求值/函数/参数/极坐标采样 + 刻度/像素映射（1 个测试套件） |
-| [RT1011/circuit/](RT1011/circuit/README.md) | 模拟电路：公式 + MNA + SPICE 网表 + 二极管（2 个测试套件） |
+| [RT1011/circuit/](RT1011/circuit/README.md) | 模拟电路：公式 + MNA + SPICE 网表 + BJT/MOSFET/JFET/开关/运放 + 交互 CLI（4 个测试） |
 | [RT1011/digital/](RT1011/digital/README.md) | 基础数字电路：门/加法器/MUX/触发器/QM 最小化（1 个测试套件） |
 | [GD32/](GD32/README.md) | 控制核固件（待开发） |
 | [GD32/vm/](GD32/vm/README.md) | GD32 侧 ASM 翻译执行器（VM）+ 指令集规范 |
@@ -30,7 +30,7 @@ CaO2 (Calcium Dioxide) 是双核异构架构的高性能图形计算器：把**�
 
 ```bash
 mkdir build && cd build
-cmake ..                                        # 默认：计算核心 + 25 主机测试
+cmake ..                                        # 默认：计算核心 + 27 主机测试
 cmake -DCAO2_BUILD_GTK_SIM=ON ..                 # GTK 图形化模拟器
 cmake -DCAO2_BUILD_FIRMWARE=ON ..                # RT1011 + GD32 固件（需各自 SDK）
 cmake -DCAO2_BUILD_VM_TOOLS=ON ..                 # GD32 ASM VM 的 host 验证工具
