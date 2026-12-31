@@ -64,11 +64,12 @@ private:
         enum class Kind : unsigned char {
             Number, X, T, Neg, Add, Sub, Mul, Div, Pow, Unary, Binary
         };
-        Kind kind = Kind::Number;
+        // layout: 8 + 12 + 1 -> 24 bytes (was 32 before reordering)
         double value = 0.0;
         int func = -1;
         int a = -1;
         int b = -1;
+        Kind kind = Kind::Number;
     };
 
     std::vector<Node> nodes_;

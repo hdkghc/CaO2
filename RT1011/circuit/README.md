@@ -116,3 +116,10 @@ ctest --test-dir build --output-on-failure
 
 - 独立源除 `SIN` / `PULSE` / `DC` / `AC` 外，新增 `PWL(t1 v1 t2 v2 ...)`（分段线性，端点外钳位）与 `EXP(v1 v2 td1 tau1 td2 tau2)`；`sourceValueAt(element, t)` 公开供外部查询。
 - 解析时 PWL 点对按时间升序排序，少于两点或缺值对报带行号的错误。
+
+## 性能（v0.5）
+
+- `ElementState::terminalCurrents` 改为内联定长容器 `TerminalCurrents`（最多 3 端子），消除每个工作点/扫描点每个器件的堆分配。
+- 稠密 MNA 矩阵改为行主序扁平存储 `DenseMatrix<T>`：每次求解一次分配，消除逐行 vector 分配。
+- `.dc` 扫描原地修改受扫源，不再每点复制整个器件表。
+- 5 万点二极管直流扫描：耗时 3.72 s → 0.42 s，峰值 RSS 24.7 MB → 20.2 MB（主机 Release 构建）。

@@ -35,9 +35,33 @@ constexpr double kGmin = 1e-12;               // junction conductance floor (con
 
 bool validNode(int node, int nodeCount) { return node >= 0 && node <= nodeCount; }
 
+// Flat row-major dense matrix: one allocation per system instead of n+1
+// row vectors, which removes most heap traffic in Newton loops and sweeps.
+template <typename T>
+struct DenseMatrix {
+    int n = 0;
+    std::vector<T> data;
+    DenseMatrix() = default;
+    explicit DenseMatrix(int size)
+        : n(size),
+          data(static_cast<std::size_t>(size) * static_cast<std::size_t>(size)) {}
+    T* operator[](int r) {
+        return data.data() + static_cast<std::size_t>(r) * static_cast<std::size_t>(n);
+    }
+    const T* operator[](int r) const {
+        return data.data() + static_cast<std::size_t>(r) * static_cast<std::size_t>(n);
+    }
+    void swapRows(int a, int b) {
+        if (a == b || n <= 0) return;
+        T* ra = (*this)[a];
+        T* rb = (*this)[b];
+        for (int c = 0; c < n; ++c) std::swap(ra[c], rb[c]);
+    }
+};
+
 // Dense Gaussian elimination with partial pivoting on A*x = b.
 // Returns false when the matrix is (numerically) singular.
-bool solveDense(std::vector<std::vector<double>>& A, std::vector<double>& b,
+bool solveDense(DenseMatrix<double>& A, std::vector<double>& b,
                 std::vector<double>& x) {
     const int n = static_cast<int>(b.size());
     x.assign(static_cast<std::size_t>(n), 0.0);
@@ -53,7 +77,7 @@ bool solveDense(std::vector<std::vector<double>>& A, std::vector<double>& b,
         }
         if (best <= kEps) return false;
         if (piv != col) {
-            std::swap(A[piv], A[col]);
+            A.swapRows(piv, col);
             std::swap(b[piv], b[col]);
         }
         const double diag = A[col][col];
@@ -73,7 +97,7 @@ bool solveDense(std::vector<std::vector<double>>& A, std::vector<double>& b,
     return true;
 }
 
-bool solveDenseComplex(std::vector<std::vector<std::complex<double>>>& A,
+bool solveDenseComplex(DenseMatrix<std::complex<double>>& A,
                        std::vector<std::complex<double>>& b,
                        std::vector<std::complex<double>>& x) {
     const int n = static_cast<int>(b.size());
@@ -91,7 +115,7 @@ bool solveDenseComplex(std::vector<std::vector<std::complex<double>>>& A,
         }
         if (best <= kEps) return false;
         if (piv != col) {
-            std::swap(A[piv], A[col]);
+            A.swapRows(piv, col);
             std::swap(b[piv], b[col]);
         }
         const C diag = A[col][col];
@@ -208,7 +232,7 @@ std::vector<int> branchIndices(const std::vector<Element>& elements, bool includ
 }
 
 // Stamp a conductance y between nodes a and b into A (real).
-void stampConductance(std::vector<std::vector<double>>& A, int a, int b, double y) {
+void stampConductance(DenseMatrix<double>& A, int a, int b, double y) {
     if (a > 0) A[a - 1][a - 1] += y;
     if (b > 0) A[b - 1][b - 1] += y;
     if (a > 0 && b > 0) {
@@ -218,7 +242,7 @@ void stampConductance(std::vector<std::vector<double>>& A, int a, int b, double 
 }
 
 // Stamp a complex admittance y between nodes a and b into A.
-void stampConductance(std::vector<std::vector<std::complex<double>>>& A, int a, int b,
+void stampConductance(DenseMatrix<std::complex<double>>& A, int a, int b,
                       std::complex<double> y) {
     if (a > 0) A[a - 1][a - 1] += y;
     if (b > 0) A[b - 1][b - 1] += y;
@@ -236,7 +260,7 @@ void injectCurrent(std::vector<double>& rhs, int a, int b, double i) {
 
 // Stamp a voltage-source-style branch (also used for VCVS/CCVS/opamp/inductor short):
 // branch current leaves node a into the source; constraint row is v(a)-v(b) = rhs.
-void stampBranch(std::vector<std::vector<double>>& A, std::vector<double>& rhs, int idx,
+void stampBranch(DenseMatrix<double>& A, std::vector<double>& rhs, int idx,
                  int a, int b, double value) {
     if (a > 0) A[a - 1][idx] += 1.0;
     if (b > 0) A[b - 1][idx] -= 1.0;
@@ -245,7 +269,7 @@ void stampBranch(std::vector<std::vector<double>>& A, std::vector<double>& rhs, 
     rhs[idx] = value;
 }
 
-void stampBranchComplex(std::vector<std::vector<std::complex<double>>>& A,
+void stampBranchComplex(DenseMatrix<std::complex<double>>& A,
                         std::vector<std::complex<double>>& rhs, int idx, int a, int b,
                         std::complex<double> value) {
     using C = std::complex<double>;
@@ -257,7 +281,7 @@ void stampBranchComplex(std::vector<std::vector<std::complex<double>>>& A,
 }
 
 // VCCS stamping: current nodeA->nodeB = gm * (v(ctrlA) - v(ctrlB)).
-void stampVccs(std::vector<std::vector<double>>& A, int a, int b, int ctrlA, int ctrlB,
+void stampVccs(DenseMatrix<double>& A, int a, int b, int ctrlA, int ctrlB,
                double gm) {
     if (a > 0 && ctrlA > 0) A[a - 1][ctrlA - 1] += gm;
     if (a > 0 && ctrlB > 0) A[a - 1][ctrlB - 1] -= gm;
@@ -265,7 +289,7 @@ void stampVccs(std::vector<std::vector<double>>& A, int a, int b, int ctrlA, int
     if (b > 0 && ctrlB > 0) A[b - 1][ctrlB - 1] += gm;
 }
 
-void stampVccs(std::vector<std::vector<std::complex<double>>>& A, int a, int b, int ctrlA,
+void stampVccs(DenseMatrix<std::complex<double>>& A, int a, int b, int ctrlA,
                int ctrlB, double gm) {
     using C = std::complex<double>;
     if (a > 0 && ctrlA > 0) A[a - 1][ctrlA - 1] += C(gm, 0.0);
@@ -561,8 +585,7 @@ bool solveRealSystem(const std::vector<Element>& elements, int nodeCount, bool d
                      std::vector<int>& outBranchIdx) {
     const int branchCount = countBranches(elements, dcMode);
     const int size = nodeCount + branchCount;
-    std::vector<std::vector<double>> A(static_cast<std::size_t>(size),
-                                       std::vector<double>(static_cast<std::size_t>(size), 0.0));
+    DenseMatrix<double> A(size);
     std::vector<double> rhs(static_cast<std::size_t>(size), 0.0);
     const std::vector<int> branchIdx = branchIndices(elements, dcMode, nodeCount);
     const std::size_t nElem = elements.size();
@@ -1343,8 +1366,7 @@ AcAnalysis acAnalyzeImpl(const std::vector<Element>& elements, int nodeCount, do
 
     const int branchCount = countBranches(elements, false);
     const int size = nodeCount + branchCount;
-    std::vector<std::vector<C>> A(static_cast<std::size_t>(size),
-                                  std::vector<C>(static_cast<std::size_t>(size), C(0.0, 0.0)));
+    DenseMatrix<C> A(size);
     std::vector<C> rhs(static_cast<std::size_t>(size), C(0.0, 0.0));
     const std::vector<int> branchIdx = branchIndices(elements, false, nodeCount);
 

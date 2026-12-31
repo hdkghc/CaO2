@@ -660,18 +660,21 @@ SpiceResult runNetlist(const Netlist& netlist) {
             res.error = "dc sweep has too many points";
             return res;
         }
+        // sweep in place: avoids copying the whole element list per point
+        const Element savedSource = elems[static_cast<std::size_t>(idx)];
         for (long k = 0; k < n; ++k) {
             const double val = netlist.dcStart + static_cast<double>(k) * netlist.dcStep;
-            std::vector<Element> e = elems;
-            e[static_cast<std::size_t>(idx)].value = val;
-            e[static_cast<std::size_t>(idx)].waveform = Waveform::Dc;
-            const DcAnalysis a = dcAnalyze(e, nodeCount);
+            elems[static_cast<std::size_t>(idx)].value = val;
+            elems[static_cast<std::size_t>(idx)].waveform = Waveform::Dc;
+            const DcAnalysis a = dcAnalyze(elems, nodeCount);
             if (!a.ok) {
+                elems[static_cast<std::size_t>(idx)] = savedSource;
                 res.error = "dc sweep failed at value " + std::to_string(val);
                 return res;
             }
             res.dc.push_back(DcPoint{val, a.nodeVoltages, a.elements});
         }
+        elems[static_cast<std::size_t>(idx)] = savedSource;
     }
 
     // ---- .ac sweep ----

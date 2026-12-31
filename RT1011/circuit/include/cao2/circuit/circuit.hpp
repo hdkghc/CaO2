@@ -22,6 +22,7 @@
 
 #include <complex>
 #include <cstddef>
+#include <initializer_list>
 #include <utility>
 #include <vector>
 
@@ -278,6 +279,36 @@ double sourceValueAt(const Element& e, double t);
 // Detailed analysis results (node voltages + every element's V/I/P)
 // ============================================================================
 
+/// Fixed-capacity terminal current list (at most 3 terminals per device:
+/// 2 for two-terminal elements, 3 for BJT / MOSFET / JFET). Inline storage
+/// avoids one heap allocation per element state per analysis point, which
+/// dominates memory and time in large .dc / .ac sweeps.
+struct TerminalCurrents {
+    double values[3] = {0.0, 0.0, 0.0};
+    unsigned char count = 0;
+
+    std::size_t size() const { return count; }
+    bool empty() const { return count == 0; }
+    void clear() { count = 0; }
+    void push_back(double v) {
+        if (count < 3) values[count++] = v;
+    }
+    double operator[](std::size_t i) const { return i < count ? values[i] : 0.0; }
+    double& operator[](std::size_t i) { return values[i < 3 ? i : 0]; }
+    const double* begin() const { return values; }
+    const double* end() const { return values + count; }
+    TerminalCurrents& operator=(std::initializer_list<double> list) {
+        count = 0;
+        for (double v : list) push_back(v);
+        return *this;
+    }
+    TerminalCurrents& operator=(const std::vector<double>& vec) {
+        count = 0;
+        for (double v : vec) push_back(v);
+        return *this;
+    }
+};
+
 /// Electrical state of one element at an operating point.
 /// Sign convention: `current` is the current flowing into nodeA through the
 /// element (passive sign convention), `voltage = V(nodeA) - V(nodeB)` and
@@ -288,7 +319,7 @@ struct ElementState {
     double voltage = 0.0;
     double current = 0.0;
     double power = 0.0;
-    std::vector<double> terminalCurrents;
+    TerminalCurrents terminalCurrents;
 };
 
 struct DcAnalysis {

@@ -17,6 +17,23 @@ project(cao2 C CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
+# Default to an optimised build when no build type is given: the compute
+# modules are numerical and run 5-10x faster at -O3 than unoptimised.
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+option(CAO2_ENABLE_LTO "Enable interprocedural optimisation (LTO)" OFF)
+if(CAO2_ENABLE_LTO)
+    include(CheckIPOSupported)
+    check_ipo_supported(RESULT CAO2_IPO_OK OUTPUT CAO2_IPO_MSG)
+    if(CAO2_IPO_OK)
+        set(CMAKE_INTERPROCEDURAL_OPTIMIZATION TRUE)
+    else()
+        message(WARNING "LTO not supported: ${CAO2_IPO_MSG}")
+    endif()
+endif()
+
 option(CAO2_BUILD_CAS_TESTS "Build host-side CAS test suites" ON)
 option(CAO2_BUILD_GTK_SIM   "Build GTK calculator simulator" OFF)
 option(CAO2_BUILD_FIRMWARE  "Build RT1011 + GD32 firmware" OFF)
