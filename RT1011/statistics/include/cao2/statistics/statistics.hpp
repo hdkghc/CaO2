@@ -166,6 +166,52 @@ DataMatrix covarianceMatrix(const DataMatrix& columns, bool sample = false);
 /// 0 for constant ones); empty under the same conditions as covarianceMatrix
 DataMatrix correlationMatrix(const DataMatrix& columns);
 
+// ---- statistical inference (tail probabilities come from cao2_distribution) ----
+/// two-sided t test result; ok=false when the test is undefined (n < 2 or
+/// zero standard error with a non-zero difference)
+struct TTestResult {
+    double t = 0.0;
+    double df = 0.0;
+    double pValue = 1.0;
+    double meanDifference = 0.0;
+    bool ok = false;
+};
+/// two-sided one-sample t test of H0: mean == mu0
+TTestResult oneSampleTTest(const std::vector<double>& xs, double mu0);
+/// two-sided two-sample t test; equalVariance=true uses the pooled variance,
+/// false uses Welch's approximation
+TTestResult twoSampleTTest(const std::vector<double>& xs, const std::vector<double>& ys,
+                           bool equalVariance = true);
+/// two-sided paired t test of xs[i] - ys[i] == 0 (sizes must match)
+TTestResult pairedTTest(const std::vector<double>& xs, const std::vector<double>& ys);
+
+struct ChiSquareResult {
+    double statistic = 0.0;
+    int df = 0;
+    double pValue = 1.0;
+    bool ok = false;
+};
+/// Pearson chi-square goodness of fit (expected are counts, same size, > 0)
+ChiSquareResult chiSquareGoodnessOfFit(const std::vector<double>& observed,
+                                       const std::vector<double>& expected);
+/// Pearson chi-square independence test on an r x c contingency table (r,c >= 2)
+ChiSquareResult chiSquareIndependence(const std::vector<std::vector<double>>& table);
+
+struct IntervalEstimate {
+    double estimate = 0.0;
+    double lower = 0.0;
+    double upper = 0.0;
+    double confidence = 0.95;
+    bool ok = false;
+};
+/// two-sided confidence interval for the mean using the Student t quantile
+/// (requires n >= 2 and 0 < confidence < 1)
+IntervalEstimate meanConfidenceInterval(const std::vector<double>& xs,
+                                        double confidence = 0.95);
+/// Wilson score interval for a binomial proportion (0 <= successes <= trials)
+IntervalEstimate proportionConfidenceInterval(int successes, int trials,
+                                              double confidence = 0.95);
+
 } // namespace statistics
 } // namespace cao2
 #endif

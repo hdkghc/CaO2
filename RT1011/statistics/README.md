@@ -21,6 +21,10 @@
   `coefficientOfVariation`、`rollingStddev`、`autocorrelation`（滞后 k 自相关）
 - 箱线图：`boxPlot`（五数概括 + Tukey 上下栅栏 + 离群值列表）、`outliersIqr`
 - 多元：`covarianceMatrix` / `correlationMatrix`（列主数据矩阵，校验列长一致）
+- 统计推断（依赖 cao2_distribution 的 t / 卡方 / 正态分位数与分布函数）：
+  - `oneSampleTTest` / `twoSampleTTest`（合并方差或 Welch）/ `pairedTTest` → t、df、双侧 p 值
+  - `chiSquareGoodnessOfFit`（拟合优度）、`chiSquareIndependence`（列联表独立性）
+  - `meanConfidenceInterval`（t 临界值）、`proportionConfidenceInterval`（Wilson 区间）
 - 样本分布：`histogram` / `histogramEx`（区间边界与组距）、`frequencyTable`
 
 ## 测试
@@ -33,5 +37,5 @@
 `include/cao2/statistics/statistics.hpp`
 
 ## 状态
-- 阶段：可用（v0.2，测试全过）
+- 阶段：可用（v0.3，测试全过）
 - 版权：GPLv3，hdkghc

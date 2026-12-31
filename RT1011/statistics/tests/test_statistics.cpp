@@ -288,6 +288,92 @@ int main() {
     const DataMatrix rmConst = correlationMatrix({{2, 2, 2}, {1, 2, 3}});
     CHECK(rmConst.size() == 2 && rmConst[0][0] == 0.0 && rmConst[0][1] == 0.0);
 
+    // ---- statistical inference ----
+    const TTestResult tt0 = oneSampleTTest({1, 2, 3, 4, 5}, 3.0);
+    CHECK(tt0.ok);
+    CHECK_NEAR(tt0.t, 0.0, 1e-12);
+    CHECK_NEAR(tt0.df, 4.0, 1e-12);
+    CHECK_NEAR(tt0.pValue, 1.0, 1e-12);
+    const TTestResult tt1 = oneSampleTTest({1, 2, 3, 4, 5}, 0.0);
+    CHECK(tt1.ok);
+    CHECK_NEAR(tt1.t, 4.242640687, 1e-6);
+    CHECK_NEAR(tt1.df, 4.0, 1e-12);
+    CHECK_NEAR(tt1.pValue, 0.01324, 6e-4);
+    CHECK_NEAR(tt1.meanDifference, 3.0, 1e-12);
+    const TTestResult ttConst = oneSampleTTest({2, 2, 2}, 2.0);
+    CHECK(ttConst.ok && ttConst.t == 0.0 && ttConst.pValue == 1.0);
+    CHECK(oneSampleTTest({2, 2, 2}, 3.0).ok == false);
+    CHECK(oneSampleTTest({1.0}, 0.0).ok == false);
+    CHECK(oneSampleTTest({}, 0.0).ok == false);
+
+    const TTestResult two = twoSampleTTest({1, 2, 3}, {2, 3, 4}, true);
+    CHECK(two.ok);
+    CHECK_NEAR(two.t, -1.224744871, 1e-6);
+    CHECK_NEAR(two.df, 4.0, 1e-12);
+    CHECK_NEAR(two.pValue, 0.28788, 2e-3);
+    const TTestResult welch = twoSampleTTest({1, 2, 3}, {2, 3, 4}, false);
+    CHECK(welch.ok);
+    CHECK_NEAR(welch.df, 4.0, 1e-9);
+    CHECK_NEAR(welch.pValue, two.pValue, 1e-9);
+    const TTestResult welch2 = twoSampleTTest({1, 2, 3, 4}, {10, 20, 30}, false);
+    CHECK(welch2.ok);
+    CHECK(welch2.df > 2.0 && welch2.df < 4.0);
+    CHECK(welch2.t < 0.0);
+    CHECK(twoSampleTTest({1}, {2, 3}).ok == false);
+
+    const TTestResult paired = pairedTTest({1, 2, 3, 4}, {2, 2, 4, 4});
+    CHECK(paired.ok);
+    CHECK_NEAR(paired.t, -1.732050808, 1e-5);
+    CHECK_NEAR(paired.df, 3.0, 1e-12);
+    CHECK_NEAR(paired.pValue, 0.18169, 1e-3);
+    CHECK(pairedTTest({1, 2}, {1, 2, 3}).ok == false);
+    CHECK(pairedTTest({1, 2, 3}, {2, 3, 4}).ok == false);  // constant non-zero diff
+
+    const ChiSquareResult gof = chiSquareGoodnessOfFit({10, 20, 30}, {20, 20, 20});
+    CHECK(gof.ok);
+    CHECK_NEAR(gof.statistic, 10.0, 1e-12);
+    CHECK(gof.df == 2);
+    CHECK_NEAR(gof.pValue, std::exp(-5.0), 1e-12);
+    CHECK(!chiSquareGoodnessOfFit({1, 2}, {1}).ok);
+    CHECK(!chiSquareGoodnessOfFit({1, 2}, {1, 0}).ok);
+    CHECK(!chiSquareGoodnessOfFit({1, 2}, {1, -1}).ok);
+    CHECK(!chiSquareGoodnessOfFit({1}, {1}).ok);
+
+    const ChiSquareResult ind = chiSquareIndependence({{10, 20}, {30, 40}});
+    CHECK(ind.ok);
+    CHECK_NEAR(ind.statistic, 0.7936507937, 1e-9);
+    CHECK(ind.df == 1);
+    CHECK_NEAR(ind.pValue, 0.373, 3e-3);
+    CHECK(!chiSquareIndependence({{1, 2}}).ok);
+    CHECK(!chiSquareIndependence({{1, 2}, {3}}).ok);
+    CHECK(!chiSquareIndependence({{1, -2}, {3, 4}}).ok);
+    CHECK(!chiSquareIndependence({{0, 0}, {0, 0}}).ok);
+    const ChiSquareResult ind3 = chiSquareIndependence({{1, 2, 3}, {4, 5, 6}, {7, 8, 9}});
+    CHECK(ind3.ok && ind3.df == 4);
+
+    const IntervalEstimate ci = meanConfidenceInterval({1, 2, 3, 4, 5}, 0.95);
+    CHECK(ci.ok);
+    CHECK_NEAR(ci.estimate, 3.0, 1e-12);
+    CHECK_NEAR(ci.lower, 1.036757, 1e-4);
+    CHECK_NEAR(ci.upper, 4.963243, 1e-4);
+    CHECK_NEAR(ci.confidence, 0.95, 1e-12);
+    CHECK(!meanConfidenceInterval({1}, 0.95).ok);
+    CHECK(!meanConfidenceInterval({1, 2}, 1.0).ok);
+    CHECK(!meanConfidenceInterval({1, 2}, 0.0).ok);
+    CHECK(!meanConfidenceInterval({1, 2}, -0.1).ok);
+
+    const IntervalEstimate pr = proportionConfidenceInterval(5, 10, 0.95);
+    CHECK(pr.ok);
+    CHECK_NEAR(pr.estimate, 0.5, 1e-12);
+    CHECK_NEAR(pr.lower, 0.2366, 2e-3);
+    CHECK_NEAR(pr.upper, 0.7634, 2e-3);
+    const IntervalEstimate pr0 = proportionConfidenceInterval(0, 20, 0.95);
+    CHECK(pr0.ok && std::fabs(pr0.lower) < 1e-12 && pr0.upper > 0.1 && pr0.upper < 0.2);
+    CHECK(!proportionConfidenceInterval(5, 0, 0.95).ok);
+    CHECK(!proportionConfidenceInterval(-1, 10, 0.95).ok);
+    CHECK(!proportionConfidenceInterval(11, 10, 0.95).ok);
+    CHECK(!proportionConfidenceInterval(5, 10, 1.0).ok);
+
     if (g_fail == 0) {
         std::cout << "statistics: all checks passed\n";
         return 0;

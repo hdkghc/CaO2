@@ -19,6 +19,8 @@
  */
 #include "cao2/statistics/statistics.hpp"
 
+#include "cao2/distribution/distribution.hpp"
+
 #include <algorithm>
 #include <cmath>
 #include <numeric>
@@ -599,16 +601,28 @@ std::vector<double> rollingStddev(const std::vector<double>& xs, size_t window) 
     std::vector<double> out;
     if (window == 0 || window > xs.size()) return out;
     out.reserve(xs.size() - window + 1);
-    for (size_t i = 0; i + window <= xs.size(); ++i) {
-        double s = 0.0;
-        for (size_t j = i; j < i + window; ++j) s += xs[j];
-        const double m = s / static_cast<double>(window);
-        double acc = 0.0;
-        for (size_t j = i; j < i + window; ++j) {
-            const double d = xs[j] - m;
-            acc += d * d;
-        }
-        out.push_back(std::sqrt(acc / static_cast<double>(window)));
+    // O(n) sliding sums of (x - shift) and (x - shift)^2. Shifting by the
+    // first sample keeps the running sums well conditioned.
+    const double shift = xs[0];
+    double sum = 0.0, sumSq = 0.0;
+    for (size_t j = 0; j < window; ++j) {
+        const double d = xs[j] - shift;
+        sum += d;
+        sumSq += d * d;
+    }
+    const double w = static_cast<double>(window);
+    auto emit = [&]() {
+        double var = (sumSq - sum * sum / w) / w;
+        if (var < 0.0) var = 0.0;
+        out.push_back(std::sqrt(var));
+    };
+    emit();
+    for (size_t i = window; i < xs.size(); ++i) {
+        const double dOut = xs[i - window] - shift;
+        const double dIn = xs[i] - shift;
+        sum += dIn - dOut;
+        sumSq += dIn * dIn - dOut * dOut;
+        emit();
     }
     return out;
 }
@@ -699,6 +713,176 @@ DataMatrix correlationMatrix(const DataMatrix& columns) {
         }
     }
     return out;
+}
+
+// ---- statistical inference ----
+
+namespace {
+
+double twoSidedP(double t, double df) {
+    if (!(df > 0.0) || !std::isfinite(t)) return 1.0;
+    const double p = 2.0 * cao2::distribution::studentTCdf(-std::fabs(t), df);
+    return std::min(1.0, std::max(0.0, p));
+}
+
+} // namespace
+
+TTestResult oneSampleTTest(const std::vector<double>& xs, double mu0) {
+    TTestResult r;
+    const std::size_t n = xs.size();
+    if (n < 2) return r;
+    const double m = mean(xs);
+    const double sd = stddev(xs, true);
+    r.meanDifference = m - mu0;
+    r.df = static_cast<double>(n - 1);
+    if (!(sd > 0.0)) {
+        if (r.meanDifference == 0.0) {
+            r.ok = true;
+            r.t = 0.0;
+            r.pValue = 1.0;
+        }
+        return r;
+    }
+    r.t = r.meanDifference / (sd / std::sqrt(static_cast<double>(n)));
+    r.pValue = twoSidedP(r.t, r.df);
+    r.ok = true;
+    return r;
+}
+
+TTestResult twoSampleTTest(const std::vector<double>& xs, const std::vector<double>& ys,
+                           bool equalVariance) {
+    TTestResult r;
+    const std::size_t nx = xs.size(), ny = ys.size();
+    if (nx < 2 || ny < 2) return r;
+    const double mx = mean(xs), my = mean(ys);
+    const double vx = variance(xs, true), vy = variance(ys, true);
+    const double dnx = static_cast<double>(nx), dny = static_cast<double>(ny);
+    r.meanDifference = mx - my;
+    double se = 0.0;
+    if (equalVariance) {
+        r.df = dnx + dny - 2.0;
+        const double sp2 = ((dnx - 1.0) * vx + (dny - 1.0) * vy) / r.df;
+        se = std::sqrt(sp2 * (1.0 / dnx + 1.0 / dny));
+    } else {
+        const double ax = vx / dnx, ay = vy / dny;
+        se = std::sqrt(ax + ay);
+        const double denom = ax * ax / (dnx - 1.0) + ay * ay / (dny - 1.0);
+        r.df = denom > 0.0 ? (ax + ay) * (ax + ay) / denom : dnx + dny - 2.0;
+    }
+    if (!(se > 0.0)) {
+        if (r.meanDifference == 0.0) {
+            r.ok = true;
+            r.t = 0.0;
+            r.pValue = 1.0;
+        }
+        return r;
+    }
+    r.t = r.meanDifference / se;
+    r.pValue = twoSidedP(r.t, r.df);
+    r.ok = true;
+    return r;
+}
+
+TTestResult pairedTTest(const std::vector<double>& xs, const std::vector<double>& ys) {
+    if (xs.size() != ys.size() || xs.size() < 2) return TTestResult{};
+    std::vector<double> diff(xs.size());
+    for (std::size_t i = 0; i < xs.size(); ++i) diff[i] = xs[i] - ys[i];
+    return oneSampleTTest(diff, 0.0);
+}
+
+ChiSquareResult chiSquareGoodnessOfFit(const std::vector<double>& observed,
+                                       const std::vector<double>& expected) {
+    ChiSquareResult r;
+    if (observed.size() != expected.size() || observed.size() < 2) return r;
+    double stat = 0.0;
+    for (std::size_t i = 0; i < observed.size(); ++i) {
+        if (!(expected[i] > 0.0) || observed[i] < 0.0) return r;
+        const double d = observed[i] - expected[i];
+        stat += d * d / expected[i];
+    }
+    r.statistic = stat;
+    r.df = static_cast<int>(observed.size()) - 1;
+    r.pValue = 1.0 - cao2::distribution::chiSquareCdf(stat, static_cast<double>(r.df));
+    if (r.pValue < 0.0) r.pValue = 0.0;
+    if (r.pValue > 1.0) r.pValue = 1.0;
+    r.ok = true;
+    return r;
+}
+
+ChiSquareResult chiSquareIndependence(const std::vector<std::vector<double>>& table) {
+    ChiSquareResult r;
+    const std::size_t rows = table.size();
+    if (rows < 2) return r;
+    const std::size_t cols = table[0].size();
+    if (cols < 2) return r;
+    std::vector<double> rowSum(rows, 0.0), colSum(cols, 0.0);
+    double total = 0.0;
+    for (std::size_t i = 0; i < rows; ++i) {
+        if (table[i].size() != cols) return r;
+        for (std::size_t j = 0; j < cols; ++j) {
+            const double v = table[i][j];
+            if (!(v >= 0.0)) return r;
+            rowSum[i] += v;
+            colSum[j] += v;
+            total += v;
+        }
+    }
+    if (!(total > 0.0)) return r;
+    double stat = 0.0;
+    for (std::size_t i = 0; i < rows; ++i) {
+        for (std::size_t j = 0; j < cols; ++j) {
+            const double expected = rowSum[i] * colSum[j] / total;
+            if (!(expected > 0.0)) continue;
+            const double d = table[i][j] - expected;
+            stat += d * d / expected;
+        }
+    }
+    r.statistic = stat;
+    r.df = static_cast<int>((rows - 1) * (cols - 1));
+    r.pValue = 1.0 - cao2::distribution::chiSquareCdf(stat, static_cast<double>(r.df));
+    if (r.pValue < 0.0) r.pValue = 0.0;
+    if (r.pValue > 1.0) r.pValue = 1.0;
+    r.ok = true;
+    return r;
+}
+
+IntervalEstimate meanConfidenceInterval(const std::vector<double>& xs, double confidence) {
+    IntervalEstimate r;
+    r.confidence = confidence;
+    if (xs.size() < 2 || !(confidence > 0.0) || !(confidence < 1.0)) return r;
+    const double n = static_cast<double>(xs.size());
+    const double m = mean(xs);
+    const double sd = stddev(xs, true);
+    const double tcrit =
+        cao2::distribution::studentTQuantile(0.5 + 0.5 * confidence, n - 1.0);
+    if (!std::isfinite(tcrit) || !std::isfinite(m) || !std::isfinite(sd)) return r;
+    const double margin = tcrit * sd / std::sqrt(n);
+    r.estimate = m;
+    r.lower = m - margin;
+    r.upper = m + margin;
+    r.ok = true;
+    return r;
+}
+
+IntervalEstimate proportionConfidenceInterval(int successes, int trials, double confidence) {
+    IntervalEstimate r;
+    r.confidence = confidence;
+    if (trials <= 0 || successes < 0 || successes > trials || !(confidence > 0.0) ||
+        !(confidence < 1.0))
+        return r;
+    const double n = static_cast<double>(trials);
+    const double phat = static_cast<double>(successes) / n;
+    const double z = cao2::distribution::normalQuantile(0.5 + 0.5 * confidence);
+    const double z2 = z * z;
+    const double denom = 1.0 + z2 / n;
+    const double center = (phat + z2 / (2.0 * n)) / denom;
+    const double half =
+        z / denom * std::sqrt(phat * (1.0 - phat) / n + z2 / (4.0 * n * n));
+    r.estimate = phat;
+    r.lower = std::max(0.0, center - half);
+    r.upper = std::min(1.0, center + half);
+    r.ok = true;
+    return r;
 }
 
 } // namespace statistics
