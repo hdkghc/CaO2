@@ -347,6 +347,46 @@ int main() {
     CHECK(sampleDistribution(rngD, Distribution{Family::Bernoulli, {2.0}}, 5)[0] == 0.0);
     CHECK(sampleDistribution(rngD, d, 10).size() == 10);
 
+    // ---- parameter estimation ----
+    const NormalFit nf = fitNormal({1, 2, 3, 4, 5});
+    CHECK(nf.ok);
+    CHECK_NEAR(nf.mu, 3.0, 1e-12);
+    CHECK_NEAR(nf.sigma, std::sqrt(2.0), 1e-12);
+    CHECK(!fitNormal({}).ok);
+    const ExponentialFit ef = fitExponential({1, 2, 3});
+    CHECK(ef.ok);
+    CHECK_NEAR(ef.lambda, 0.5, 1e-12);
+    CHECK(!fitExponential({-1, 2}).ok);
+    CHECK(!fitExponential({0, 0}).ok);
+    CHECK(!fitExponential({}).ok);
+    const BinomialFit bf = fitBinomial({0, 1, 1, 0, 1}, 1);
+    CHECK(bf.ok && bf.n == 1);
+    CHECK_NEAR(bf.p, 0.6, 1e-12);
+    const BinomialFit bf2 = fitBinomial({0, 2, 2}, 2);
+    CHECK(bf2.ok);
+    CHECK_NEAR(bf2.p, 2.0 / 3.0, 1e-12);
+    CHECK(!fitBinomial({3}, 2).ok);
+    CHECK(!fitBinomial({1}, 0).ok);
+    CHECK(!fitBinomial({1.5}, 2).ok);
+    CHECK(!fitBinomial({}, 2).ok);
+    const PoissonFit pf = fitPoisson({1, 2, 3});
+    CHECK(pf.ok);
+    CHECK_NEAR(pf.lambda, 2.0, 1e-12);
+    CHECK(!fitPoisson({-1, 2}).ok);
+    CHECK(!fitPoisson({1.5, 2}).ok);
+    CHECK(!fitPoisson({}).ok);
+    // Weibull fit from quantile-spaced samples of Weibull(shape=2, scale=3)
+    std::vector<double> ws;
+    for (int i = 1; i <= 20; ++i) ws.push_back(weibullQuantile(i / 21.0, 2.0, 3.0));
+    const WeibullFit wf = fitWeibull(ws);
+    CHECK(wf.ok);
+    CHECK(wf.shape > 1.7 && wf.shape < 2.4);
+    CHECK(wf.scale > 2.5 && wf.scale < 3.5);
+    CHECK(!fitWeibull({1.0}).ok);
+    CHECK(!fitWeibull({2, 2, 2}).ok);
+    CHECK(!fitWeibull({-1, 2}).ok);
+    CHECK(!fitWeibull({0, 2}).ok);
+
     if (g_fail == 0) {
         std::cout << "distribution: all checks passed\n";
         return 0;

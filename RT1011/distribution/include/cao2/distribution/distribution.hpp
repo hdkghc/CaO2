@@ -199,6 +199,25 @@ std::vector<double> sampleExponential(Rng& rng, size_t n, double lambda = 1);
 /// draw n values from a generic Distribution (0 when invalid)
 std::vector<double> sampleDistribution(Rng& rng, const Distribution& dist, size_t n);
 
+// ---- parameter estimation ----
+/// maximum-likelihood normal fit: mu = sample mean, sigma = population stddev
+struct NormalFit { double mu = 0, sigma = 0; bool ok = false; };
+NormalFit fitNormal(const std::vector<double>& xs);
+/// exponential rate estimate lambda = 1 / mean (all xs >= 0, mean > 0)
+struct ExponentialFit { double lambda = 0; bool ok = false; };
+ExponentialFit fitExponential(const std::vector<double>& xs);
+/// binomial p given fixed trial count n: p = sum(counts) / (n * k);
+/// counts must be integers in [0, n]
+struct BinomialFit { int n = 0; double p = 0; bool ok = false; };
+BinomialFit fitBinomial(const std::vector<double>& counts, int n);
+/// Poisson rate estimate lambda = mean of non-negative integer counts
+struct PoissonFit { double lambda = 0; bool ok = false; };
+PoissonFit fitPoisson(const std::vector<double>& counts);
+/// Weibull maximum-likelihood shape/scale (positive data, n >= 2);
+/// shape solves sum(x^k ln x)/sum(x^k) - 1/k = mean(ln x) by bisection
+struct WeibullFit { double shape = 0, scale = 0; bool ok = false; };
+WeibullFit fitWeibull(const std::vector<double>& xs);
+
 } // namespace distribution
 } // namespace cao2
 #endif

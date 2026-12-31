@@ -22,6 +22,8 @@
 - 统一分派：`Distribution{family, params}` 支持 `pdf/cdf/quantile/mean/variance/sample`，
   `familyFromName("normal", {mu, sigma})` 按名构造并做参数域校验，`familyName` 反向查询；
   `sampleDistribution(rng, dist, n)` 向量采样（离散族 pdf 即 pmf）
+- 参数估计：`fitNormal`（MLE）、`fitExponential`、`fitBinomial`（固定 n）、
+  `fitPoisson`、`fitWeibull`（MLE，形状参数二分求解）
 - 采样：`Rng`（splitmix64 固定种子可复现）— `uniform` / `normal`（Box–Muller）/
   `exponential` / `binomial` / `poisson` / `gamma`（Marsaglia–Tsang），
   以及向量采样 `sampleNormal` / `sampleUniform` / `sampleExponential`

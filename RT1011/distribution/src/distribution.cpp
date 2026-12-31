@@ -1269,6 +1269,116 @@ double Distribution::sample(Rng& rng) const {
     return 0.0;
 }
 
+// ---- parameter estimation ----
+
+NormalFit fitNormal(const std::vector<double>& xs) {
+    NormalFit r;
+    if (xs.empty()) return r;
+    double s = 0.0;
+    for (double x : xs) s += x;
+    const double mu = s / static_cast<double>(xs.size());
+    double v = 0.0;
+    for (double x : xs) {
+        const double d = x - mu;
+        v += d * d;
+    }
+    v /= static_cast<double>(xs.size());
+    r.mu = mu;
+    r.sigma = std::sqrt(v);
+    r.ok = true;
+    return r;
+}
+
+ExponentialFit fitExponential(const std::vector<double>& xs) {
+    ExponentialFit r;
+    if (xs.empty()) return r;
+    double s = 0.0;
+    for (double x : xs) {
+        if (x < 0.0 || !std::isfinite(x)) return r;
+        s += x;
+    }
+    if (!(s > 0.0)) return r;
+    r.lambda = static_cast<double>(xs.size()) / s;
+    r.ok = true;
+    return r;
+}
+
+BinomialFit fitBinomial(const std::vector<double>& counts, int n) {
+    BinomialFit r;
+    if (counts.empty() || n <= 0) return r;
+    double total = 0.0;
+    for (double c : counts) {
+        if (!isInt(c) || c < 0.0 || c > static_cast<double>(n)) return r;
+        total += c;
+    }
+    r.n = n;
+    r.p = total / (static_cast<double>(n) * static_cast<double>(counts.size()));
+    r.ok = true;
+    return r;
+}
+
+PoissonFit fitPoisson(const std::vector<double>& counts) {
+    PoissonFit r;
+    if (counts.empty()) return r;
+    double total = 0.0;
+    for (double c : counts) {
+        if (!isInt(c) || c < 0.0) return r;
+        total += c;
+    }
+    r.lambda = total / static_cast<double>(counts.size());
+    r.ok = true;
+    return r;
+}
+
+WeibullFit fitWeibull(const std::vector<double>& xs) {
+    WeibullFit r;
+    if (xs.size() < 2) return r;
+    double meanLn = 0.0;
+    bool distinct = false;
+    for (std::size_t i = 0; i < xs.size(); ++i) {
+        if (!(xs[i] > 0.0) || !std::isfinite(xs[i])) return r;
+        meanLn += std::log(xs[i]);
+        if (i > 0 && xs[i] != xs[0]) distinct = true;
+    }
+    if (!distinct) return r;
+    meanLn /= static_cast<double>(xs.size());
+    // g(k) = sum(x^k ln x)/sum(x^k) - 1/k - mean(ln x), strictly increasing
+    auto g = [&](double k) {
+        double a = 0.0, b = 0.0;
+        for (double x : xs) {
+            const double xk = std::pow(x, k);
+            a += xk * std::log(x);
+            b += xk;
+        }
+        return a / b - 1.0 / k - meanLn;
+    };
+    double lo = 0.05, hi = 2.0;
+    int expand = 0;
+    while (g(lo) > 0.0 && expand < 20) {
+        lo *= 0.5;
+        ++expand;
+    }
+    expand = 0;
+    while (g(hi) < 0.0 && expand < 20) {
+        hi *= 2.0;
+        ++expand;
+    }
+    if (g(lo) > 0.0 || g(hi) < 0.0) return r;
+    for (int it = 0; it < 200; ++it) {
+        const double mid = 0.5 * (lo + hi);
+        if (g(mid) < 0.0) lo = mid;
+        else hi = mid;
+    }
+    const double k = 0.5 * (lo + hi);
+    double xk = 0.0;
+    for (double x : xs) xk += std::pow(x, k);
+    r.shape = k;
+    r.scale = std::pow(xk / static_cast<double>(xs.size()), 1.0 / k);
+    r.ok = r.shape > 0.0 && r.scale > 0.0 && std::isfinite(r.shape) &&
+            std::isfinite(r.scale);
+    return r;
+}
+
 std::vector<double> sampleDistribution(Rng& rng, const Distribution& dist, size_t n) {
     std::vector<double> out(n, 0.0);
     if (!dist.valid()) return out;
