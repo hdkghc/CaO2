@@ -130,6 +130,34 @@ double viewportToPixelY(double y, const Viewport& vp, int height);
 std::vector<PixelPoint> mapToPixels(const std::vector<Point>& points,
                                     const Viewport& vp, int width, int height);
 
+// ---- numerical calculus on compiled expressions ----
+/// central 5-point derivative f'(x); ok set to false when expr is invalid
+double differentiate(const std::string& expr, double x, bool* ok = nullptr);
+/// composite Simpson integral of f over [a, b]; intervals is rounded up to an
+/// even number (>= 2). ok = false on invalid expression / intervals <= 0 / NaN
+double integrate(const std::string& expr, double a, double b, int intervals = 1000,
+                 bool* ok = nullptr);
+/// roots of f in [xmin, xmax]: sign-change brackets refined by bisection and
+/// checked against |f| <= 1e-6 (rejects poles); ascending, duplicates merged
+std::vector<double> findRoots(const std::string& expr, double xmin, double xmax,
+                              size_t samples = 512, bool* ok = nullptr);
+/// x positions in [xmin, xmax] where exprA(x) == exprB(x), ascending
+std::vector<double> intersections(const std::string& exprA, const std::string& exprB,
+                                  double xmin, double xmax, size_t samples = 512);
+
+/// sample y = f'(x) on the same grid as sampleFunction (NaN at poles / gaps)
+std::vector<Point> sampleDerivative(const std::string& expr, const Viewport& vp,
+                                    size_t samples = 256);
+
+// ---- SVG export ----
+/// render curves to a standalone SVG document; empty string when width/height
+/// are too small or the viewport/curves are degenerate. Axes, ticks, grid and
+/// a colour palette are drawn automatically; NaN points break the polyline.
+std::string renderSvg(const std::vector<std::vector<Point>>& curves, const Viewport& vp,
+                      int width = 640, int height = 480, bool grid = true);
+std::string renderSvg(const std::vector<Curve>& curves, const Viewport& vp,
+                      int width = 640, int height = 480, bool grid = true);
+
 } // namespace plotting
 } // namespace cao2
 #endif

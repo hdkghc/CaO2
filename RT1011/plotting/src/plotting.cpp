@@ -23,7 +23,9 @@
 #include <cctype>
 #include <cmath>
 #include <cstdlib>
+#include <iomanip>
 #include <limits>
+#include <sstream>
 
 namespace cao2 {
 namespace plotting {
@@ -649,6 +651,303 @@ std::vector<PixelPoint> mapToPixels(const std::vector<Point>& points,
         out.push_back(pp);
     }
     return out;
+}
+
+// ---- numerical calculus on compiled expressions ----
+
+double differentiate(const std::string& expr, double x, bool* ok) {
+    const Expression e(expr);
+    if (ok) *ok = e.ok();
+    if (!e.ok()) return kNaN;
+    const double h = std::max(1e-6, std::fabs(x) * 1e-6);
+    return (-e.eval(x + 2.0 * h) + 8.0 * e.eval(x + h) - 8.0 * e.eval(x - h) +
+            e.eval(x - 2.0 * h)) / (12.0 * h);
+}
+
+double integrate(const std::string& expr, double a, double b, int intervals, bool* ok) {
+    const Expression e(expr);
+    if (!e.ok() || intervals <= 0 || !std::isfinite(a) || !std::isfinite(b)) {
+        if (ok) *ok = false;
+        return kNaN;
+    }
+    int n = intervals;
+    if (n & 1) ++n;  // Simpson needs an even number of sub-intervals
+    const double h = (b - a) / static_cast<double>(n);
+    double sum = e.eval(a) + e.eval(b);
+    for (int i = 1; i < n; ++i) {
+        const double y = e.eval(a + h * static_cast<double>(i));
+        sum += ((i & 1) ? 4.0 : 2.0) * y;
+    }
+    const double result = sum * h / 3.0;
+    if (ok) *ok = std::isfinite(result);
+    return result;
+}
+
+namespace {
+
+std::vector<double> rootsOf(const Expression& f, double xmin, double xmax, size_t samples) {
+    std::vector<double> roots;
+    if (!(xmax > xmin) || samples < 2) return roots;
+    const size_t n = samples;
+    const double span = xmax - xmin;
+    auto addRoot = [&](double r) {
+        if (!roots.empty() && std::fabs(r - roots.back()) <= span * 1e-9) return;
+        roots.push_back(r);
+    };
+    double xPrev = xmin;
+    double yPrev = f.eval(xPrev, 0.0);
+    if (yPrev == 0.0) addRoot(xPrev);
+    for (size_t i = 1; i <= n; ++i) {
+        const double x = (i == n) ? xmax : xmin + span * static_cast<double>(i) /
+                                                        static_cast<double>(n);
+        const double y = f.eval(x, 0.0);
+        if (std::isfinite(yPrev) && std::isfinite(y)) {
+            if (y == 0.0) {
+                addRoot(x);
+            } else if (yPrev != 0.0 && (yPrev < 0.0) != (y < 0.0)) {
+                double a = xPrev, b = x, fa = yPrev;
+                for (int it = 0; it < 100; ++it) {
+                    const double mid = 0.5 * (a + b);
+                    if (mid == a || mid == b) break;
+                    const double fm = f.eval(mid, 0.0);
+                    if (!std::isfinite(fm)) break;
+                    if (fm == 0.0) {
+                        a = b = mid;
+                        fa = 0.0;
+                        break;
+                    }
+                    if ((fa < 0.0) != (fm < 0.0)) {
+                        b = mid;
+                    } else {
+                        a = mid;
+                        fa = fm;
+                    }
+                }
+                const double r = 0.5 * (a + b);
+                const double fr = f.eval(r, 0.0);
+                const double scale = 1.0 + std::fabs(yPrev) + std::fabs(y);
+                if (std::isfinite(fr) && std::fabs(fr) <= 1e-6 * scale) addRoot(r);
+            }
+        }
+        xPrev = x;
+        yPrev = y;
+    }
+    return roots;
+}
+
+std::string fmtTick(double v) {
+    if (std::fabs(v) < 1e-12) return "0";
+    std::ostringstream os;
+    os << std::setprecision(4) << v;
+    return os.str();
+}
+
+double clampCoord(double v, double lo, double hi) {
+    return std::max(lo, std::min(hi, v));
+}
+
+} // namespace
+
+std::vector<double> findRoots(const std::string& expr, double xmin, double xmax,
+                              size_t samples, bool* ok) {
+    const Expression e(expr);
+    if (ok) *ok = e.ok();
+    if (!e.ok()) return {};
+    return rootsOf(e, xmin, xmax, samples);
+}
+
+std::vector<double> intersections(const std::string& exprA, const std::string& exprB,
+                                  double xmin, double xmax, size_t samples) {
+    if (!(xmax > xmin)) return {};
+    const Expression ea(exprA);
+    const Expression eb(exprB);
+    if (!ea.ok() || !eb.ok()) return {};
+    // sample the difference on a shared grid and refine sign changes
+    std::vector<Point> grid;
+    const size_t n = std::max<size_t>(samples, 2);
+    for (size_t i = 0; i <= n; ++i) {
+        const double x = (i == n) ? xmax : xmin + (xmax - xmin) * static_cast<double>(i) /
+                                                         static_cast<double>(n);
+        grid.push_back({x, ea.eval(x, 0.0) - eb.eval(x, 0.0)});
+    }
+    std::vector<double> roots;
+    const double span = xmax - xmin;
+    auto addRoot = [&](double r) {
+        if (!roots.empty() && std::fabs(r - roots.back()) <= span * 1e-9) return;
+        roots.push_back(r);
+    };
+    auto diffAt = [&](double x) { return ea.eval(x, 0.0) - eb.eval(x, 0.0); };
+    for (size_t i = 0; i < grid.size(); ++i) {
+        const double y = grid[i].y;
+        if (!std::isfinite(y)) continue;
+        if (y == 0.0) addRoot(grid[i].x);
+        if (i + 1 >= grid.size()) break;
+        const double yNext = grid[i + 1].y;
+        if (!std::isfinite(yNext) || yNext == 0.0 || (y < 0.0) == (yNext < 0.0)) continue;
+        double a = grid[i].x, b = grid[i + 1].x, fa = y;
+        for (int it = 0; it < 100; ++it) {
+            const double mid = 0.5 * (a + b);
+            if (mid == a || mid == b) break;
+            const double fm = diffAt(mid);
+            if (!std::isfinite(fm)) break;
+            if (fm == 0.0) {
+                a = b = mid;
+                fa = 0.0;
+                break;
+            }
+            if ((fa < 0.0) != (fm < 0.0)) {
+                b = mid;
+            } else {
+                a = mid;
+                fa = fm;
+            }
+        }
+        const double r = 0.5 * (a + b);
+        const double fr = diffAt(r);
+        if (std::isfinite(fr) && std::fabs(fr) <= 1e-6 * (1.0 + std::fabs(y) + std::fabs(yNext)))
+            addRoot(r);
+    }
+    return roots;
+}
+
+std::vector<Point> sampleDerivative(const std::string& expr, const Viewport& vp,
+                                    size_t samples) {
+    std::vector<Point> out;
+    if (samples == 0 || !(vp.xmax > vp.xmin)) return out;
+    const Expression e(expr);
+    if (!e.ok()) return out;
+    out.reserve(samples);
+    if (samples == 1) {
+        out.push_back({vp.xmin, differentiate(expr, vp.xmin)});
+        return out;
+    }
+    const double step = (vp.xmax - vp.xmin) / static_cast<double>(samples - 1);
+    for (size_t i = 0; i < samples; ++i) {
+        const double x = (i + 1 == samples) ? vp.xmax : vp.xmin + step * static_cast<double>(i);
+        const double h = std::max(1e-6, std::fabs(x) * 1e-6);
+        const double y = (-e.eval(x + 2.0 * h, 0.0) + 8.0 * e.eval(x + h, 0.0) -
+                          8.0 * e.eval(x - h, 0.0) + e.eval(x - 2.0 * h, 0.0)) /
+                         (12.0 * h);
+        out.push_back({x, y});
+    }
+    return out;
+}
+
+// ---- SVG export ----
+
+std::string renderSvg(const std::vector<std::vector<Point>>& curves, const Viewport& vp,
+                      int width, int height, bool grid) {
+    if (width < 120 || height < 100) return std::string();
+    if (!(vp.xmax > vp.xmin) || !(vp.ymax > vp.ymin)) return std::string();
+    bool hasPoint = false;
+    for (const auto& c : curves) {
+        if (!c.empty()) hasPoint = true;
+    }
+    if (!hasPoint) return std::string();
+
+    const int left = 58, right = 18, top = 18, bottom = 42;
+    const int plotW = width - left - right;
+    const int plotH = height - top - bottom;
+    if (plotW <= 0 || plotH <= 0) return std::string();
+
+    auto px = [&](double x) {
+        return clampCoord(left + (x - vp.xmin) / (vp.xmax - vp.xmin) * plotW,
+                          left - plotW, left + 2.0 * plotW);
+    };
+    auto py = [&](double y) {
+        return clampCoord(top + (vp.ymax - y) / (vp.ymax - vp.ymin) * plotH,
+                          top - plotH, top + 2.0 * plotH);
+    };
+
+    std::ostringstream os;
+    os << std::fixed << std::setprecision(2);
+    os << "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"" << width << "\" height=\""
+       << height << "\" viewBox=\"0 0 " << width << " " << height << "\">\n";
+    os << "<rect width=\"" << width << "\" height=\"" << height << "\" fill=\"#ffffff\"/>\n";
+    os << "<defs><clipPath id=\"cao2plot\"><rect x=\"" << left << "\" y=\"" << top
+       << "\" width=\"" << plotW << "\" height=\"" << plotH << "\"/></clipPath></defs>\n";
+    os << "<g font-family=\"sans-serif\" font-size=\"11\" fill=\"#444\">\n";
+
+    const std::vector<double> xt = ticks(vp.xmin, vp.xmax, 6);
+    const std::vector<double> yt = ticks(vp.ymin, vp.ymax, 5);
+    if (grid) {
+        os << "<g stroke=\"#e0e0e0\" stroke-width=\"1\">\n";
+        for (double x : xt) {
+            os << "<line x1=\"" << px(x) << "\" y1=\"" << top << "\" x2=\"" << px(x)
+               << "\" y2=\"" << (top + plotH) << "\"/>\n";
+        }
+        for (double y : yt) {
+            os << "<line x1=\"" << left << "\" y1=\"" << py(y) << "\" x2=\"" << (left + plotW)
+               << "\" y2=\"" << py(y) << "\"/>\n";
+        }
+        os << "</g>\n";
+    }
+    // zero axes when visible
+    if (vp.ymin < 0.0 && vp.ymax > 0.0) {
+        os << "<line x1=\"" << left << "\" y1=\"" << py(0.0) << "\" x2=\"" << (left + plotW)
+           << "\" y2=\"" << py(0.0) << "\" stroke=\"#888\" stroke-width=\"1\"/>\n";
+    }
+    if (vp.xmin < 0.0 && vp.xmax > 0.0) {
+        os << "<line x1=\"" << px(0.0) << "\" y1=\"" << top << "\" x2=\"" << px(0.0)
+           << "\" y2=\"" << (top + plotH) << "\" stroke=\"#888\" stroke-width=\"1\"/>\n";
+    }
+    for (double x : xt) {
+        os << "<text x=\"" << px(x) << "\" y=\"" << (top + plotH + 16)
+           << "\" text-anchor=\"middle\">" << fmtTick(x) << "</text>\n";
+    }
+    for (double y : yt) {
+        os << "<text x=\"" << (left - 6) << "\" y=\"" << (py(y) + 4)
+           << "\" text-anchor=\"end\">" << fmtTick(y) << "</text>\n";
+    }
+    os << "</g>\n";
+
+    static const char* const kPalette[] = {"#1f77b4", "#d62728", "#2ca02c",
+                                           "#ff7f0e", "#9467bd", "#8c564b",
+                                           "#17becf", "#e377c2"};
+    const int paletteSize = static_cast<int>(sizeof(kPalette) / sizeof(kPalette[0]));
+    os << "<g clip-path=\"url(#cao2plot)\">\n";
+    int curveIndex = 0;
+    for (const auto& c : curves) {
+        if (c.empty()) continue;
+        const char* color = kPalette[curveIndex % paletteSize];
+        ++curveIndex;
+        std::ostringstream seg;
+        int count = 0;
+        auto flush = [&]() {
+            if (count >= 2) {
+                os << "<polyline fill=\"none\" stroke=\"" << color
+                   << "\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\""
+                      " points=\""
+                   << seg.str() << "\"/>\n";
+            }
+            seg.str(std::string());
+            seg.clear();
+            count = 0;
+        };
+        for (const Point& p : c) {
+            if (!std::isfinite(p.x) || !std::isfinite(p.y)) {
+                flush();
+                continue;
+            }
+            if (count) seg << ' ';
+            seg << px(p.x) << ',' << py(p.y);
+            ++count;
+        }
+        flush();
+    }
+    os << "</g>\n";
+    os << "<rect x=\"" << left << "\" y=\"" << top << "\" width=\"" << plotW << "\" height=\""
+       << plotH << "\" fill=\"none\" stroke=\"#333\" stroke-width=\"1\"/>\n";
+    os << "</svg>\n";
+    return os.str();
+}
+
+std::string renderSvg(const std::vector<Curve>& curves, const Viewport& vp, int width,
+                      int height, bool grid) {
+    std::vector<std::vector<Point>> raw;
+    raw.reserve(curves.size());
+    for (const Curve& c : curves) raw.push_back(c.points);
+    return renderSvg(raw, vp, width, height, grid);
 }
 
 } // namespace plotting

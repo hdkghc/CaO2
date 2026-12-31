@@ -269,6 +269,89 @@ int main() {
     Viewport degenerate = {0, 0, 0, 10};
     CHECK(mapToPixels({{0, 0}}, degenerate, 10, 10).empty());
 
+    // ---- numerical calculus ----
+    bool cok = false;
+    CHECK_NEAR(differentiate("x^3", 2.0, &cok), 12.0, 1e-4);
+    CHECK(cok);
+    CHECK_NEAR(differentiate("sin(x)", 0.0), 1.0, 1e-8);
+    CHECK_NEAR(differentiate("3", 5.0), 0.0, 1e-9);
+    CHECK(std::isnan(differentiate("x+", 1.0, &cok)));
+    CHECK(!cok);
+    CHECK_NEAR(integrate("x^2", 0.0, 1.0), 1.0 / 3.0, 1e-9);
+    CHECK_NEAR(integrate("sin(x)", 0.0, 3.14159265358979323846), 2.0, 1e-6);
+    CHECK_NEAR(integrate("x", 0.0, 1.0, 3), 0.5, 1e-9);  // odd intervals rounded up
+    CHECK_NEAR(integrate("x", 1.0, 1.0), 0.0, 1e-12);
+    CHECK(std::isnan(integrate("x", 0.0, 1.0, 0, &cok)));
+    CHECK(!cok);
+
+    const std::vector<double> sq = findRoots("x^2-2", -2.0, 2.0, 256, &cok);
+    CHECK(cok);
+    CHECK(sq.size() == 2);
+    if (sq.size() == 2) {
+        CHECK_NEAR(sq[0], -std::sqrt(2.0), 1e-8);
+        CHECK_NEAR(sq[1], std::sqrt(2.0), 1e-8);
+    }
+    const std::vector<double> lin = findRoots("x", -1.0, 1.0);
+    CHECK(lin.size() == 1);
+    if (lin.size() == 1) CHECK_NEAR(lin[0], 0.0, 1e-12);
+    CHECK(findRoots("1/x", -1.0, 1.0, 512).empty());
+    const std::vector<double> sinRoots = findRoots("sin(x)", 0.0, 10.0, 1024);
+    CHECK(sinRoots.size() == 4);
+    if (sinRoots.size() == 4) {
+        CHECK_NEAR(sinRoots[0], 0.0, 1e-8);
+        CHECK_NEAR(sinRoots[1], 3.14159265358979323846, 1e-6);
+        CHECK_NEAR(sinRoots[2], 2.0 * 3.14159265358979323846, 1e-6);
+        CHECK_NEAR(sinRoots[3], 3.0 * 3.14159265358979323846, 1e-6);
+    }
+    CHECK(findRoots("x+", -1.0, 1.0, 64, &cok).empty() && !cok);
+    CHECK(findRoots("x", 2.0, 2.0).empty());
+    const std::vector<double> cross = intersections("x^2", "x", 0.0, 2.0);
+    CHECK(cross.size() == 2);
+    if (cross.size() == 2) {
+        CHECK_NEAR(cross[0], 0.0, 1e-9);
+        CHECK_NEAR(cross[1], 1.0, 1e-8);
+    }
+    CHECK(intersections("x", "x+1", -1.0, 1.0).empty());
+    CHECK(intersections("x", "x", 2.0, 2.0).empty());
+    CHECK(intersections("x+", "x", -1.0, 1.0).empty());
+
+    const Viewport dview = {-2, 2, -5, 5};
+    const std::vector<Point> dpts = sampleDerivative("x^2", dview, 5);
+    CHECK(dpts.size() == 5);
+    if (dpts.size() == 5) {
+        CHECK_NEAR(dpts[0].x, -2.0, 1e-12);
+        CHECK_NEAR(dpts[0].y, -4.0, 1e-4);
+        CHECK_NEAR(dpts[2].y, 0.0, 1e-8);
+        CHECK_NEAR(dpts[4].x, 2.0, 1e-12);
+        CHECK_NEAR(dpts[4].y, 4.0, 1e-4);
+    }
+    CHECK(sampleDerivative("x+", dview, 5).empty());
+    CHECK(sampleDerivative("x^2", dview, 0).empty());
+
+    // ---- SVG export ----
+    const Viewport sv = {-1, 1, -1, 1};
+    const std::string svg = renderSvg(std::vector<std::vector<Point>>{{{-1, 1}, {0, 0}, {1, 1}}}, sv, 320, 240);
+    CHECK(svg.find("<svg") != std::string::npos);
+    CHECK(svg.find("<polyline") != std::string::npos);
+    CHECK(svg.find("</svg>") != std::string::npos);
+    CHECK(svg.find("x1=") != std::string::npos);
+    CHECK(renderSvg(std::vector<std::vector<Point>>{{{-1, 1}}}, sv, 50, 50).empty());
+    CHECK(renderSvg(std::vector<std::vector<Point>>{}, sv, 320, 240).empty());
+    const Viewport badView = {0, 0, -1, 1};
+    CHECK(renderSvg(std::vector<std::vector<Point>>{{{-1, 1}}}, badView, 320, 240).empty());
+    // NaN breaks the polyline into separate segments
+    const std::string svgBreak = renderSvg(std::vector<std::vector<Point>>{{{-1, 0}, {-0.5, 0}, {0, std::nan("")}, {0.5, 0}, {1, 0}}}, sv, 200, 150);
+    size_t segments = 0;
+    for (size_t pos = 0; (pos = svgBreak.find("<polyline", pos)) != std::string::npos; ++pos)
+        ++segments;
+    CHECK(segments == 2);
+    Curve c1;
+    c1.ok = true;
+    c1.points = sampleFunction("x^2", sv, 16);
+    const std::string svgCurve = renderSvg(std::vector<Curve>{c1}, sv, 320, 240, false);
+    CHECK(svgCurve.find("<polyline") != std::string::npos);
+    CHECK(svgCurve.find("stroke=\"#e0e0e0\"") == std::string::npos);  // grid disabled
+
     if (g_fail == 0) {
         std::cout << "plotting: all checks passed\n";
         return 0;

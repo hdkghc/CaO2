@@ -21,6 +21,12 @@
 - 像素映射：`viewportToPixelX` / `viewportToPixelY` / `mapToPixels`
   （屏幕 y 向下翻转，非有限点标记 invalid，便于渲染器跳过）
 
+- 数值微积分：`differentiate`（五点中心差分）、`integrate`（复合 Simpson，奇数区间自动补偶）、
+  `findRoots`（变号括区 + 二分求精，|f| 检查剔除极点）、`intersections`（两曲线交点）
+- 导数曲线：`sampleDerivative(expr, viewport, samples)` 与 `sampleFunction` 同网格
+- SVG 导出：`renderSvg(curves, viewport, w, h, grid)` 生成独立 SVG（坐标轴/刻度/网格/
+  调色板折线，NaN 断线，裁剪区），支持 `vector<vector<Point>>` 与 `vector<Curve>` 两种输入
+
 ## 测试
 
 `tests/test_plotting.cpp`（ctest：`test_plotting`）覆盖表达式语法/优先级/函数/错误处理、
