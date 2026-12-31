@@ -1,7 +1,7 @@
 /** @file src/statistics.cpp
- *  @brief Descriptive statistics and regression
+ *  @brief Descriptive statistics, regression and data analysis
  *  @author hdkghc
- *  @version 0.1
+ *  @version 0.2
  *  Copyright (C) 2026 hdkghc (peitongxin@outlook.com)
 
     This program is free software: you can redistribute it and/or modify
@@ -21,61 +21,483 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numeric>
 
 namespace cao2 {
 namespace statistics {
 
-const char* version() { return "statistics-0.1-skeleton"; }
+namespace {
+
+std::vector<double> sortedCopy(const std::vector<double>& xs) {
+    std::vector<double> t = xs;
+    std::sort(t.begin(), t.end());
+    return t;
+}
+
+double quantileSorted(const std::vector<double>& t, double p) {
+    if (t.empty()) return 0.0;
+    if (p <= 0.0) return t.front();
+    if (p >= 1.0) return t.back();
+    const size_t n = t.size();
+    if (n == 1) return t[0];
+    const double h = p * static_cast<double>(n - 1);
+    const size_t lo = static_cast<size_t>(std::floor(h));
+    const size_t hi = std::min(lo + 1, n - 1);
+    const double frac = h - static_cast<double>(lo);
+    return t[lo] + frac * (t[hi] - t[lo]);
+}
+
+double rSquared(const std::vector<double>& ys, const std::vector<double>& pred) {
+    const size_t n = ys.size();
+    double meanY = 0.0;
+    for (double y : ys) meanY += y;
+    if (n) meanY /= static_cast<double>(n);
+    double ssRes = 0.0, ssTot = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double e = ys[i] - pred[i];
+        const double d = ys[i] - meanY;
+        ssRes += e * e;
+        ssTot += d * d;
+    }
+    if (ssTot == 0.0) return (ssRes == 0.0) ? 1.0 : 0.0;
+    return 1.0 - ssRes / ssTot;
+}
+
+} // namespace
+
+const char* version() { return "statistics-0.2"; }
+
+double sum(const std::vector<double>& xs) {
+    double s = 0.0;
+    for (double v : xs) s += v;
+    return s;
+}
+
+double mean(const std::vector<double>& xs) {
+    if (xs.empty()) return 0.0;
+    return sum(xs) / static_cast<double>(xs.size());
+}
+
+double median(const std::vector<double>& xs) {
+    if (xs.empty()) return 0.0;
+    const std::vector<double> t = sortedCopy(xs);
+    const size_t n = t.size();
+    if (n % 2) return t[n / 2];
+    return 0.5 * (t[n / 2 - 1] + t[n / 2]);
+}
+
+double weightedMean(const std::vector<double>& xs, const std::vector<double>& weights) {
+    const size_t n = std::min(xs.size(), weights.size());
+    if (n == 0) return 0.0;
+    double sw = 0.0, swx = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        sw += weights[i];
+        swx += weights[i] * xs[i];
+    }
+    return (sw == 0.0) ? 0.0 : swx / sw;
+}
+
+double geometricMean(const std::vector<double>& xs) {
+    if (xs.empty()) return 0.0;
+    double acc = 0.0;
+    for (double v : xs) {
+        if (!(v > 0.0)) return 0.0;
+        acc += std::log(v);
+    }
+    return std::exp(acc / static_cast<double>(xs.size()));
+}
+
+double harmonicMean(const std::vector<double>& xs) {
+    if (xs.empty()) return 0.0;
+    double acc = 0.0;
+    for (double v : xs) {
+        if (!(v > 0.0)) return 0.0;
+        acc += 1.0 / v;
+    }
+    return static_cast<double>(xs.size()) / acc;
+}
+
+double variance(const std::vector<double>& xs, bool sample) {
+    const size_t n = xs.size();
+    if (n == 0) return 0.0;
+    if (sample && n < 2) return 0.0;
+    const double m = mean(xs);
+    double acc = 0.0;
+    for (double v : xs) {
+        const double d = v - m;
+        acc += d * d;
+    }
+    return acc / static_cast<double>(sample ? n - 1 : n);
+}
+
+double stddev(const std::vector<double>& xs, bool sample) {
+    return std::sqrt(variance(xs, sample));
+}
+
+double meanAbsoluteDeviation(const std::vector<double>& xs) {
+    if (xs.empty()) return 0.0;
+    const double m = mean(xs);
+    double acc = 0.0;
+    for (double v : xs) acc += std::fabs(v - m);
+    return acc / static_cast<double>(xs.size());
+}
+
+double quantile(const std::vector<double>& xs, double p) {
+    return quantileSorted(sortedCopy(xs), p);
+}
+
+double percentile(const std::vector<double>& xs, double pct) {
+    return quantile(xs, pct / 100.0);
+}
+
+std::vector<double> mode(const std::vector<double>& xs) {
+    std::vector<double> out;
+    if (xs.empty()) return out;
+    const std::vector<double> t = sortedCopy(xs);
+    size_t best = 0;
+    size_t i = 0;
+    while (i < t.size()) {
+        size_t j = i;
+        while (j < t.size() && t[j] == t[i]) ++j;
+        const size_t count = j - i;
+        if (count > best) {
+            best = count;
+            out.clear();
+            out.push_back(t[i]);
+        } else if (count == best) {
+            out.push_back(t[i]);
+        }
+        i = j;
+    }
+    return out;
+}
 
 Summary summarize(const std::vector<double>& xs) {
     Summary s;
-    if (xs.empty()) return s;
-    double sum = 0; s.min = s.max = xs.front();
-    for (double v : xs) { sum += v; s.min = std::min(s.min, v); s.max = std::max(s.max, v); }
-    s.mean = sum / xs.size();
-    double sq = 0;
-    for (double v : xs) sq += (v - s.mean) * (v - s.mean);
-    s.variance = sq / xs.size(); s.stddev = std::sqrt(s.variance);
-    std::vector<double> t = xs; std::sort(t.begin(), t.end());
-    size_t n = t.size();
-    s.median = (n % 2) ? t[n / 2] : (t[n / 2 - 1] + t[n / 2]) / 2;
+    const size_t n = xs.size();
+    if (n == 0) return s;
+    s.count = n;
+    double total = 0.0;
+    s.min = s.max = xs.front();
+    for (double v : xs) {
+        total += v;
+        s.min = std::min(s.min, v);
+        s.max = std::max(s.max, v);
+    }
+    s.sum = total;
+    s.mean = total / static_cast<double>(n);
+    s.range = s.max - s.min;
+
+    double m2 = 0.0, m3 = 0.0, m4 = 0.0;
+    for (double v : xs) {
+        const double d = v - s.mean;
+        const double d2 = d * d;
+        m2 += d2;
+        m3 += d2 * d;
+        m4 += d2 * d2;
+    }
+    s.variance = m2 / static_cast<double>(n);
+    s.stddev = std::sqrt(s.variance);
+    if (n > 1) {
+        s.sampleVariance = m2 / static_cast<double>(n - 1);
+        s.sampleStddev = std::sqrt(s.sampleVariance);
+    }
+    if (s.stddev > 0.0) {
+        const double sd3 = s.stddev * s.stddev * s.stddev;
+        const double var2 = s.variance * s.variance;
+        s.skewness = (m3 / static_cast<double>(n)) / sd3;
+        s.kurtosis = (m4 / static_cast<double>(n)) / var2 - 3.0;
+    }
+
+    const std::vector<double> t = sortedCopy(xs);
+    s.median = (n % 2) ? t[n / 2] : 0.5 * (t[n / 2 - 1] + t[n / 2]);
+    s.q1 = quantileSorted(t, 0.25);
+    s.q3 = quantileSorted(t, 0.75);
+    s.iqr = s.q3 - s.q1;
     return s;
 }
-double covariance(const std::vector<double>& xs, const std::vector<double>& ys) {
-    size_t n = std::min(xs.size(), ys.size()); if (!n) return 0;
-    Summary sx = summarize(xs), sy = summarize(ys);
-    double acc = 0;
-    for (size_t i = 0; i < n; ++i) acc += (xs[i] - sx.mean) * (ys[i] - sy.mean);
-    return acc / n;
+
+std::vector<double> zScores(const std::vector<double>& xs) {
+    std::vector<double> out(xs.size(), 0.0);
+    if (xs.empty()) return out;
+    const double m = mean(xs);
+    const double sd = stddev(xs, false);
+    if (sd == 0.0) return out;
+    for (size_t i = 0; i < xs.size(); ++i) out[i] = (xs[i] - m) / sd;
+    return out;
 }
+
+std::vector<double> movingAverage(const std::vector<double>& xs, size_t window) {
+    std::vector<double> out;
+    if (window == 0 || window > xs.size()) return out;
+    out.reserve(xs.size() - window + 1);
+    double acc = 0.0;
+    for (size_t i = 0; i < window; ++i) acc += xs[i];
+    out.push_back(acc / static_cast<double>(window));
+    for (size_t i = window; i < xs.size(); ++i) {
+        acc += xs[i] - xs[i - window];
+        out.push_back(acc / static_cast<double>(window));
+    }
+    return out;
+}
+
+std::vector<double> ranks(const std::vector<double>& xs) {
+    const size_t n = xs.size();
+    std::vector<double> out(n, 0.0);
+    if (n == 0) return out;
+    std::vector<size_t> idx(n);
+    std::iota(idx.begin(), idx.end(), 0);
+    std::sort(idx.begin(), idx.end(), [&xs](size_t a, size_t b) {
+        if (xs[a] != xs[b]) return xs[a] < xs[b];
+        return a < b;
+    });
+    size_t i = 0;
+    while (i < n) {
+        size_t j = i;
+        while (j < n && xs[idx[j]] == xs[idx[i]]) ++j;
+        const double avg = 0.5 * (static_cast<double>(i + 1) + static_cast<double>(j));
+        for (size_t k = i; k < j; ++k) out[idx[k]] = avg;
+        i = j;
+    }
+    return out;
+}
+
+double covariance(const std::vector<double>& xs, const std::vector<double>& ys,
+                  bool sample) {
+    const size_t n = std::min(xs.size(), ys.size());
+    if (n == 0) return 0.0;
+    if (sample && n < 2) return 0.0;
+    double mx = 0.0, my = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        mx += xs[i];
+        my += ys[i];
+    }
+    mx /= static_cast<double>(n);
+    my /= static_cast<double>(n);
+    double acc = 0.0;
+    for (size_t i = 0; i < n; ++i) acc += (xs[i] - mx) * (ys[i] - my);
+    return acc / static_cast<double>(sample ? n - 1 : n);
+}
+
 double correlation(const std::vector<double>& xs, const std::vector<double>& ys) {
-    double c = covariance(xs, ys), sx = summarize(xs).stddev, sy = summarize(ys).stddev;
-    return (sx * sy == 0) ? 0 : c / (sx * sy);
+    const size_t n = std::min(xs.size(), ys.size());
+    if (n == 0) return 0.0;
+    double mx = 0.0, my = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        mx += xs[i];
+        my += ys[i];
+    }
+    mx /= static_cast<double>(n);
+    my /= static_cast<double>(n);
+    double sxy = 0.0, sxx = 0.0, syy = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double dx = xs[i] - mx;
+        const double dy = ys[i] - my;
+        sxy += dx * dy;
+        sxx += dx * dx;
+        syy += dy * dy;
+    }
+    if (sxx == 0.0 || syy == 0.0) return 0.0;
+    return sxy / std::sqrt(sxx * syy);
 }
+
+double spearmanCorrelation(const std::vector<double>& xs, const std::vector<double>& ys) {
+    const size_t n = std::min(xs.size(), ys.size());
+    if (n == 0) return 0.0;
+    std::vector<double> a(xs.begin(), xs.begin() + static_cast<std::ptrdiff_t>(n));
+    std::vector<double> b(ys.begin(), ys.begin() + static_cast<std::ptrdiff_t>(n));
+    return correlation(ranks(a), ranks(b));
+}
+
 LinearFit linearRegression(const std::vector<double>& xs, const std::vector<double>& ys) {
     LinearFit f;
-    double cov = covariance(xs, ys), vx = summarize(xs).variance;
-    if (vx == 0) return f;
-    f.slope = cov / vx;
-    f.intercept = summarize(ys).mean - f.slope * summarize(xs).mean;
-    double ss = 0, st = 0, my = summarize(ys).mean;
-    for (size_t i = 0; i < std::min(xs.size(), ys.size()); ++i) {
-        double d = ys[i] - (f.slope * xs[i] + f.intercept);
-        ss += d * d; st += (ys[i] - my) * (ys[i] - my);
+    const size_t n = std::min(xs.size(), ys.size());
+    if (n < 2) return f;
+    double mx = 0.0, my = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        mx += xs[i];
+        my += ys[i];
     }
-    f.r2 = (st == 0) ? 1 : 1 - ss / st;
+    mx /= static_cast<double>(n);
+    my /= static_cast<double>(n);
+    double sxx = 0.0, sxy = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double dx = xs[i] - mx;
+        sxx += dx * dx;
+        sxy += dx * (ys[i] - my);
+    }
+    if (sxx == 0.0) return f;
+    f.slope = sxy / sxx;
+    f.intercept = my - f.slope * mx;
+    std::vector<double> pred(n), yv(n);
+    for (size_t i = 0; i < n; ++i) {
+        pred[i] = f.slope * xs[i] + f.intercept;
+        yv[i] = ys[i];
+    }
+    f.r2 = rSquared(yv, pred);
     return f;
 }
-std::vector<double> histogram(const std::vector<double>& xs, size_t bins) {
-    std::vector<double> h(bins, 0);
-    if (xs.empty() || !bins) return h;
-    Summary s = summarize(xs); double span = s.max - s.min;
+
+PolynomialFit polynomialRegression(const std::vector<double>& xs,
+                                   const std::vector<double>& ys, int degree) {
+    PolynomialFit out;
+    const size_t n = std::min(xs.size(), ys.size());
+    if (degree < 0 || n < static_cast<size_t>(degree + 1) || n < 2) return out;
+    const int m = degree + 1;
+    std::vector<std::vector<double>> a(static_cast<size_t>(m),
+                                       std::vector<double>(static_cast<size_t>(m) + 1, 0.0));
+    for (int p = 0; p < m; ++p) {
+        for (int q = 0; q < m; ++q) {
+            double acc = 0.0;
+            for (size_t i = 0; i < n; ++i)
+                acc += std::pow(xs[i], p + q);
+            a[static_cast<size_t>(p)][static_cast<size_t>(q)] = acc;
+        }
+        double acc = 0.0;
+        for (size_t i = 0; i < n; ++i) acc += ys[i] * std::pow(xs[i], p);
+        a[static_cast<size_t>(p)][static_cast<size_t>(m)] = acc;
+    }
+    // Gaussian elimination with partial pivoting.
+    for (int col = 0; col < m; ++col) {
+        int pivot = col;
+        double best = std::fabs(a[static_cast<size_t>(col)][static_cast<size_t>(col)]);
+        for (int r = col + 1; r < m; ++r) {
+            const double v = std::fabs(a[static_cast<size_t>(r)][static_cast<size_t>(col)]);
+            if (v > best) {
+                best = v;
+                pivot = r;
+            }
+        }
+        if (!(best > 1e-12) || !std::isfinite(best)) return out;
+        if (pivot != col) std::swap(a[static_cast<size_t>(col)], a[static_cast<size_t>(pivot)]);
+        const double pv = a[static_cast<size_t>(col)][static_cast<size_t>(col)];
+        for (int r = col + 1; r < m; ++r) {
+            const double factor = a[static_cast<size_t>(r)][static_cast<size_t>(col)] / pv;
+            if (factor == 0.0) continue;
+            for (int c = col; c <= m; ++c)
+                a[static_cast<size_t>(r)][static_cast<size_t>(c)] -=
+                    factor * a[static_cast<size_t>(col)][static_cast<size_t>(c)];
+        }
+    }
+    out.coefficients.assign(static_cast<size_t>(m), 0.0);
+    for (int r = m - 1; r >= 0; --r) {
+        double acc = a[static_cast<size_t>(r)][static_cast<size_t>(m)];
+        for (int c = r + 1; c < m; ++c)
+            acc -= a[static_cast<size_t>(r)][static_cast<size_t>(c)] *
+                   out.coefficients[static_cast<size_t>(c)];
+        const double diag = a[static_cast<size_t>(r)][static_cast<size_t>(r)];
+        if (diag == 0.0) return PolynomialFit{};
+        out.coefficients[static_cast<size_t>(r)] = acc / diag;
+    }
+    std::vector<double> pred(n), yv(n);
+    for (size_t i = 0; i < n; ++i) {
+        double v = 0.0;
+        for (int c = m - 1; c >= 0; --c)
+            v = v * xs[i] + out.coefficients[static_cast<size_t>(c)];
+        pred[i] = v;
+        yv[i] = ys[i];
+    }
+    out.r2 = rSquared(yv, pred);
+    out.ok = true;
+    return out;
+}
+
+ExponentialFit exponentialRegression(const std::vector<double>& xs,
+                                     const std::vector<double>& ys) {
+    ExponentialFit fit;
+    const size_t n = std::min(xs.size(), ys.size());
+    if (n < 2) return fit;
+    std::vector<double> lx(n), ly(n);
+    for (size_t i = 0; i < n; ++i) {
+        if (!(ys[i] > 0.0)) return fit;
+        lx[i] = xs[i];
+        ly[i] = std::log(ys[i]);
+    }
+    const LinearFit lf = linearRegression(lx, ly);
+    if (lf.slope == 0.0 && lf.intercept == 0.0) return fit;
+    fit.a = std::exp(lf.intercept);
+    fit.b = lf.slope;
+    std::vector<double> pred(n), yv(n);
+    for (size_t i = 0; i < n; ++i) {
+        pred[i] = fit.a * std::exp(fit.b * xs[i]);
+        yv[i] = ys[i];
+    }
+    fit.r2 = rSquared(yv, pred);
+    fit.ok = true;
+    return fit;
+}
+
+PowerFit powerRegression(const std::vector<double>& xs, const std::vector<double>& ys) {
+    PowerFit fit;
+    const size_t n = std::min(xs.size(), ys.size());
+    if (n < 2) return fit;
+    std::vector<double> lx(n), ly(n);
+    for (size_t i = 0; i < n; ++i) {
+        if (!(xs[i] > 0.0) || !(ys[i] > 0.0)) return fit;
+        lx[i] = std::log(xs[i]);
+        ly[i] = std::log(ys[i]);
+    }
+    const LinearFit lf = linearRegression(lx, ly);
+    if (lf.slope == 0.0 && lf.intercept == 0.0) return fit;
+    fit.a = std::exp(lf.intercept);
+    fit.b = lf.slope;
+    std::vector<double> pred(n), yv(n);
+    for (size_t i = 0; i < n; ++i) {
+        pred[i] = fit.a * std::pow(xs[i], fit.b);
+        yv[i] = ys[i];
+    }
+    fit.r2 = rSquared(yv, pred);
+    fit.ok = true;
+    return fit;
+}
+
+Histogram histogramEx(const std::vector<double>& xs, size_t bins) {
+    Histogram h;
+    if (bins == 0) return h;
+    h.counts.assign(bins, 0);
+    if (xs.empty()) return h;
+    h.min = xs.front();
+    h.max = xs.front();
     for (double v : xs) {
-        size_t k = (span == 0) ? 0 : (size_t)((v - s.min) / span * bins);
-        if (k >= bins) k = bins - 1;
-        ++h[k];
+        h.min = std::min(h.min, v);
+        h.max = std::max(h.max, v);
+    }
+    const double span = h.max - h.min;
+    h.width = span / static_cast<double>(bins);
+    for (double v : xs) {
+        size_t k = 0;
+        if (span > 0.0) {
+            const double pos = (v - h.min) / span * static_cast<double>(bins);
+            k = (pos >= static_cast<double>(bins)) ? bins - 1
+                                                   : static_cast<size_t>(pos);
+        }
+        ++h.counts[k];
     }
     return h;
 }
+
+std::vector<double> histogram(const std::vector<double>& xs, size_t bins) {
+    const Histogram h = histogramEx(xs, bins);
+    std::vector<double> out(h.counts.size(), 0.0);
+    for (size_t i = 0; i < h.counts.size(); ++i)
+        out[i] = static_cast<double>(h.counts[i]);
+    return out;
+}
+
+FrequencyTable frequencyTable(const std::vector<double>& xs) {
+    FrequencyTable ft;
+    if (xs.empty()) return ft;
+    const std::vector<double> t = sortedCopy(xs);
+    size_t i = 0;
+    while (i < t.size()) {
+        size_t j = i;
+        while (j < t.size() && t[j] == t[i]) ++j;
+        ft.values.push_back(t[i]);
+        ft.counts.push_back(j - i);
+        i = j;
+    }
+    return ft;
+}
+
 } // namespace statistics
 } // namespace cao2

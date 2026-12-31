@@ -1,18 +1,32 @@
 # statistics 模块
 
-Descriptive statistics and regression。此模块为 **骨架**：接口已定义并实现最小可用版本，功能将随计算器需求逐步补充。
+描述统计、分位数、相关性与回归分析。平台无关 C++17，GTK 模拟器与 RT1011 固件共用。
 
-## 计划功能（用户后续补充）
+## 功能
 
-- summary — mean / variance / stddev / median / min / max
-- covariance / correlation
-- linear regression (slope, intercept, r^2)
-- histogram binning
+- 位置与离散：`sum` / `mean` / `median` / `weightedMean` / `geometricMean` / `harmonicMean` /
+  `variance`（总体或样本）/ `stddev` / `meanAbsoluteDeviation`
+- 汇总：`summarize` — count, sum, mean, variance, sampleVariance, stddev, sampleStddev,
+  median, min, max, range, q1, q3, iqr, skewness, kurtosis（超额峰度）
+- 分位数与形态：`quantile` / `percentile`（线性插值 R-7）、`mode`、`zScores`、
+  `movingAverage`、`ranks`（并列取平均秩）
+- 相关性：`covariance`（总体/样本）、`correlation`（Pearson）、`spearmanCorrelation`
+- 回归：
+  - `linearRegression` — slope / intercept / r²
+  - `polynomialRegression` — 任意次数最小二乘（正规方程 + 部分主元消元），返回系数与 r²
+  - `exponentialRegression` — y = a·e^(b·x)（对数线性化）
+  - `powerRegression` — y = a·x^b（双对数线性化）
+- 样本分布：`histogram` / `histogramEx`（区间边界与组距）、`frequencyTable`
+
+## 测试
+
+`tests/test_statistics.cpp`（ctest：`test_statistics`）覆盖上述全部接口与空数据、
+常量样本、并列值、非法参数等边界。
 
 ## 接口
 
-`include/cao2/statistics/statistics.hpp` — 平台无关 C++ API，GTK 模拟器与 RT1011 固件共用。
+`include/cao2/statistics/statistics.hpp`
 
 ## 状态
-- 阶段：骨架（可编译，最小实现）
+- 阶段：可用（v0.2，测试全过）
 - 版权：GPLv3，hdkghc

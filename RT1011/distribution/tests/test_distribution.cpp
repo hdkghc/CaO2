@@ -1,0 +1,243 @@
+/** @file tests/test_distribution.cpp
+ *  @brief Tests for the distribution module (pdf/cdf/quantile and sampling)
+ *  @author hdkghc
+ *  @version 0.2
+ *  Copyright (C) 2026 hdkghc (peitongxin@outlook.com)
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU General Public License as published by
+    the Free Software Foundation, either version 3 of the License, or
+    (at your option) any later version.
+
+    This program is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+    GNU General Public License for more details.
+
+    You should have received a copy of the GNU General Public License
+    along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+#include <cmath>
+#include <iostream>
+#include <string>
+#include <vector>
+
+#include "cao2/distribution/distribution.hpp"
+
+using namespace cao2::distribution;
+
+static int g_fail = 0;
+
+#define CHECK(cond)                                                          \
+    do {                                                                     \
+        if (!(cond)) {                                                       \
+            std::cerr << "FAIL line " << __LINE__ << ": " #cond << "\n";     \
+            ++g_fail;                                                        \
+        }                                                                    \
+    } while (0)
+
+#define CHECK_NEAR(got, want, tol)                                            \
+    do {                                                                      \
+        const double g_ = (got);                                              \
+        const double w_ = (want);                                             \
+        if (!(std::fabs(g_ - w_) <= (tol))) {                                 \
+            std::cerr << "FAIL line " << __LINE__ << ": " #got " = " << g_    \
+                      << " want " << w_ << " (tol " << (tol) << ")\n";        \
+            ++g_fail;                                                         \
+        }                                                                     \
+    } while (0)
+
+int main() {
+    CHECK(std::string(version()).rfind("distribution", 0) == 0);
+
+    // ---- normal ----
+    CHECK_NEAR(normalPdf(0), 0.3989422804014327, 1e-12);
+    CHECK_NEAR(normalPdf(1), 0.3989422804014327 * std::exp(-0.5), 1e-12);
+    CHECK_NEAR(normalPdf(10, 10, 2), 0.3989422804014327 / 2.0, 1e-12);
+    CHECK_NEAR(normalCdf(0), 0.5, 1e-15);
+    CHECK_NEAR(normalCdf(1.96), 0.9750021048517795, 1e-12);
+    CHECK_NEAR(normalCdf(-1.96), 0.024997895148220435, 1e-12);
+    CHECK_NEAR(normalCdf(10, 10, 2), 0.5, 1e-12);
+    CHECK_NEAR(normalQuantile(0.975), 1.959963984540054, 1e-10);
+    CHECK_NEAR(normalQuantile(0.5), 0.0, 1e-12);
+    CHECK_NEAR(normalQuantile(0.025), -1.959963984540054, 1e-10);
+    CHECK_NEAR(normalQuantile(0.5, 10, 2), 10.0, 1e-12);
+    CHECK(std::isinf(normalQuantile(0.0)) && normalQuantile(0.0) < 0);
+    CHECK(std::isinf(normalQuantile(1.0)) && normalQuantile(1.0) > 0);
+    CHECK_NEAR(normalPdf(0, 0, 0), 0.0, 1e-12);
+    for (double p : {0.01, 0.1, 0.3, 0.7, 0.9, 0.99}) {
+        CHECK_NEAR(normalCdf(normalQuantile(p)), p, 1e-10);
+    }
+
+    // ---- uniform ----
+    CHECK_NEAR(uniformPdf(0.5), 1.0, 1e-12);
+    CHECK_NEAR(uniformPdf(2.0), 0.0, 1e-12);
+    CHECK_NEAR(uniformPdf(4.0, 2, 6), 0.25, 1e-12);
+    CHECK_NEAR(uniformCdf(0.25), 0.25, 1e-12);
+    CHECK_NEAR(uniformCdf(4.0, 2, 6), 0.5, 1e-12);
+    CHECK_NEAR(uniformCdf(0.0, 2, 6), 0.0, 1e-12);
+    CHECK_NEAR(uniformQuantile(0.25, 2, 6), 3.0, 1e-12);
+    CHECK_NEAR(uniformQuantile(0.5), 0.5, 1e-12);
+
+    // ---- exponential ----
+    CHECK_NEAR(exponentialPdf(0, 2), 2.0, 1e-12);
+    CHECK_NEAR(exponentialPdf(1, 1), std::exp(-1.0), 1e-12);
+    CHECK_NEAR(exponentialCdf(1, 1), 1.0 - std::exp(-1.0), 1e-12);
+    CHECK_NEAR(exponentialCdf(-1, 1), 0.0, 1e-12);
+    CHECK_NEAR(exponentialQuantile(0.5, 1), std::log(2.0), 1e-12);
+    CHECK_NEAR(exponentialQuantile(0.5, 2), std::log(2.0) / 2.0, 1e-12);
+
+    // ---- binomial ----
+    CHECK_NEAR(binomialPmf(3, 10, 0.5), 120.0 / 1024.0, 1e-12);
+    CHECK_NEAR(binomialPmf(0, 5, 0.0), 1.0, 1e-12);
+    CHECK_NEAR(binomialPmf(5, 5, 1.0), 1.0, 1e-12);
+    CHECK_NEAR(binomialCdf(2, 10, 0.5), 56.0 / 1024.0, 1e-12);
+    CHECK_NEAR(binomialCdf(9, 10, 0.5), 1.0 - 1.0 / 1024.0, 1e-12);
+    CHECK_NEAR(binomialCdf(10, 10, 0.5), 1.0, 1e-12);
+    CHECK_NEAR(binomialCdf(-1, 10, 0.5), 0.0, 1e-12);
+    double bsum = 0.0;
+    for (int k = 0; k <= 10; ++k) bsum += binomialPmf(k, 10, 0.3);
+    CHECK_NEAR(bsum, 1.0, 1e-12);
+    CHECK(binomialQuantile(0.5, 10, 0.5) == 5);
+    CHECK(binomialQuantile(0.0, 10, 0.5) == 0);
+    CHECK(binomialQuantile(1.0, 10, 0.5) == 10);
+    CHECK(binomialQuantile(0.01, 10, 0.5) == 1);
+
+    // ---- poisson ----
+    CHECK_NEAR(poissonPmf(0, 2), std::exp(-2.0), 1e-12);
+    CHECK_NEAR(poissonPmf(1, 2), 2.0 * std::exp(-2.0), 1e-12);
+    CHECK_NEAR(poissonPmf(2, 3), 4.5 * std::exp(-3.0), 1e-12);
+    CHECK_NEAR(poissonCdf(0, 2), std::exp(-2.0), 1e-12);
+    CHECK_NEAR(poissonCdf(1, 2), 3.0 * std::exp(-2.0), 1e-12);
+    double psum = 0.0;
+    for (int k = 0; k <= 60; ++k) psum += poissonPmf(k, 4.0);
+    CHECK_NEAR(psum, 1.0, 1e-12);
+    CHECK_NEAR(poissonCdf(60, 4.0), 1.0, 1e-12);
+    CHECK(poissonQuantile(0.5, 4.0) == 4);
+    CHECK(poissonQuantile(0.01, 4.0) == 0);
+
+    // ---- geometric / negative binomial / hypergeometric ----
+    CHECK_NEAR(geometricPmf(1, 0.5), 0.5, 1e-12);
+    CHECK_NEAR(geometricPmf(2, 0.5), 0.25, 1e-12);
+    CHECK_NEAR(geometricCdf(2, 0.5), 0.75, 1e-12);
+    CHECK_NEAR(geometricCdf(3, 1.0), 1.0, 1e-12);
+    CHECK_NEAR(geometricPmf(0, 0.5), 0.0, 1e-12);
+    CHECK_NEAR(negativeBinomialPmf(0, 1, 0.5), 0.5, 1e-12);
+    CHECK_NEAR(negativeBinomialPmf(1, 1, 0.5), 0.25, 1e-12);
+    CHECK_NEAR(negativeBinomialPmf(2, 2, 0.5), 0.1875, 1e-12);
+    CHECK_NEAR(hypergeometricPmf(0, 10, 3, 2), 21.0 / 45.0, 1e-12);
+    CHECK_NEAR(hypergeometricPmf(1, 10, 3, 2), 21.0 / 45.0, 1e-12);
+    CHECK_NEAR(hypergeometricPmf(2, 10, 3, 2), 3.0 / 45.0, 1e-12);
+    CHECK_NEAR(hypergeometricPmf(3, 10, 3, 2), 0.0, 1e-12);
+
+    // ---- gamma / chi-square ----
+    CHECK_NEAR(gammaPdf(0.0, 1, 1), 1.0, 1e-12);
+    CHECK_NEAR(gammaPdf(1.0, 1, 1), std::exp(-1.0), 1e-12);
+    CHECK_NEAR(gammaCdf(1.0, 1, 1), 1.0 - std::exp(-1.0), 1e-12);
+    CHECK_NEAR(gammaCdf(1.0, 2, 1), 1.0 - 2.0 * std::exp(-1.0), 1e-12);
+    CHECK_NEAR(gammaQuantile(0.5, 1, 1), std::log(2.0), 1e-10);
+    for (double p : {0.1, 0.5, 0.9}) {
+        CHECK_NEAR(gammaCdf(gammaQuantile(p, 2, 3), 2, 3), p, 1e-9);
+    }
+    CHECK_NEAR(chiSquareCdf(3.841458820694124, 1), 0.95, 1e-9);
+    CHECK_NEAR(chiSquareQuantile(0.95, 1), 3.841458820694124, 1e-6);
+    CHECK_NEAR(chiSquareQuantile(0.95, 5), 11.070497693516351, 1e-6);
+    CHECK_NEAR(chiSquareCdf(2.0, 2), 1.0 - std::exp(-1.0), 1e-12);
+    CHECK_NEAR(chiSquarePdf(1.0, 1), 0.24197072451914337, 1e-9);
+
+    // ---- student t ----
+    CHECK_NEAR(studentTPdf(0.0, 1), 1.0 / 3.14159265358979323846, 1e-12);
+    CHECK_NEAR(studentTCdf(0.0, 10), 0.5, 1e-12);
+    CHECK_NEAR(studentTCdf(1.0, 1), 0.75, 1e-12);
+    CHECK_NEAR(studentTCdf(-1.0, 1), 0.25, 1e-12);
+    CHECK_NEAR(studentTQuantile(0.975, 10), 2.2281388519649385, 1e-7);
+    CHECK_NEAR(studentTQuantile(0.975, 5), 2.570581835636197, 1e-7);
+    CHECK_NEAR(studentTQuantile(0.025, 10), -2.2281388519649385, 1e-7);
+    CHECK_NEAR(studentTCdf(studentTQuantile(0.9, 7), 7), 0.9, 1e-8);
+
+    // ---- F ----
+    CHECK_NEAR(fQuantile(0.95, 1, 10), 4.9646027438, 1e-5);
+    CHECK_NEAR(fQuantile(0.95, 3, 10), 3.7082653796, 1e-5);
+    CHECK_NEAR(fQuantile(0.95, 5, 10), 3.3258345302, 1e-5);
+    CHECK_NEAR(fCdf(fQuantile(0.9, 4, 8), 4, 8), 0.9, 1e-8);
+    CHECK(fPdf(1.0, 3, 10) > 0.0);
+    CHECK_NEAR(fCdf(0.0, 3, 10), 0.0, 1e-12);
+
+    // ---- lognormal / logistic / beta ----
+    CHECK_NEAR(lognormalPdf(1.0), 0.3989422804014327, 1e-12);
+    CHECK_NEAR(lognormalCdf(1.0), 0.5, 1e-12);
+    CHECK_NEAR(lognormalQuantile(0.5), 1.0, 1e-12);
+    CHECK_NEAR(lognormalQuantile(0.5, 1, 0.5), std::exp(1.0), 1e-12);
+    CHECK_NEAR(logisticPdf(0.0), 0.25, 1e-12);
+    CHECK_NEAR(logisticCdf(0.0), 0.5, 1e-12);
+    CHECK_NEAR(logisticQuantile(0.75), std::log(3.0), 1e-12);
+    CHECK_NEAR(logisticCdf(logisticQuantile(0.8, 2, 3), 2, 3), 0.8, 1e-12);
+    CHECK_NEAR(betaPdf(0.5, 2, 2), 1.5, 1e-12);
+    CHECK_NEAR(betaCdf(0.5, 1, 1), 0.5, 1e-12);
+    CHECK_NEAR(betaCdf(0.5, 2, 2), 0.5, 1e-12);
+    CHECK_NEAR(betaCdf(0.5, 2, 3), 0.6875, 1e-12);
+    CHECK_NEAR(betaQuantile(0.6875, 2, 3), 0.5, 1e-8);
+    CHECK_NEAR(betaQuantile(0.5, 2, 2), 0.5, 1e-8);
+
+    // ---- RNG determinism and sample statistics ----
+    Rng a(12345), b(12345);
+    double same = 1.0;
+    for (int i = 0; i < 10; ++i) {
+        if (a.uniform() != b.uniform()) same = 0.0;
+    }
+    CHECK_NEAR(same, 1.0, 1e-12);
+    Rng rng(42);
+    double u = rng.uniform();
+    CHECK(u >= 0.0 && u < 1.0);
+
+    const size_t n = 20000;
+    Rng r1(7);
+    double s1 = 0.0, s2 = 0.0;
+    for (size_t i = 0; i < n; ++i) {
+        const double v = r1.normal(2.0, 3.0);
+        s1 += v;
+        s2 += v * v;
+    }
+    const double m1 = s1 / static_cast<double>(n);
+    const double sd1 = std::sqrt(s2 / static_cast<double>(n) - m1 * m1);
+    CHECK_NEAR(m1, 2.0, 0.1);
+    CHECK_NEAR(sd1, 3.0, 0.1);
+
+    Rng r2(11);
+    double e1 = 0.0;
+    for (size_t i = 0; i < n; ++i) e1 += r2.exponential(2.0);
+    CHECK_NEAR(e1 / static_cast<double>(n), 0.5, 0.03);
+
+    Rng r3(13);
+    double b1 = 0.0;
+    for (size_t i = 0; i < 10000; ++i) b1 += static_cast<double>(r3.binomial(100, 0.3));
+    CHECK_NEAR(b1 / 10000.0, 30.0, 0.5);
+
+    Rng r4(17);
+    double p1 = 0.0;
+    for (size_t i = 0; i < 10000; ++i) p1 += static_cast<double>(r4.poisson(3.0));
+    CHECK_NEAR(p1 / 10000.0, 3.0, 0.15);
+
+    Rng r5(19);
+    double g1 = 0.0;
+    for (size_t i = 0; i < 10000; ++i) g1 += r5.gamma(2.0, 3.0);
+    CHECK_NEAR(g1 / 10000.0, 6.0, 0.25);
+
+    const std::vector<double> samples = sampleNormal(rng, 100, 1.0, 2.0);
+    CHECK(samples.size() == 100);
+    const std::vector<double> us = sampleUniform(rng, 50, 2.0, 4.0);
+    CHECK(us.size() == 50);
+    bool uniformRangeOk = true;
+    for (double v : us) {
+        if (v < 2.0 || v > 4.0) uniformRangeOk = false;
+    }
+    CHECK(uniformRangeOk);
+    CHECK(sampleExponential(rng, 25, 1.0).size() == 25);
+
+    if (g_fail == 0) {
+        std::cout << "distribution: all checks passed\n";
+        return 0;
+    }
+    std::cerr << "distribution: " << g_fail << " check(s) failed\n";
+    return 1;
+}
