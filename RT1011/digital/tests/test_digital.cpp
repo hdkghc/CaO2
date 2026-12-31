@@ -271,6 +271,138 @@ int main() {
         CHECK(minimizeSop(9, {0}).empty());
     }
 
+    // ---- arithmetic and code conversion ----
+    CHECK(binaryToGray({1, 0, 1, 1}) == (std::vector<int>{1, 1, 1, 0}));
+    CHECK(grayToBinary({1, 1, 1, 0}) == (std::vector<int>{1, 0, 1, 1}));
+    CHECK(binaryToGray({}).empty());
+    CHECK(grayToBinary({}).empty());
+    CHECK(fullSubtractor(1, 0, 0) == (std::vector<int>{1, 0}));
+    CHECK(fullSubtractor(0, 1, 0) == (std::vector<int>{1, 1}));
+    CHECK(fullSubtractor(0, 0, 1) == (std::vector<int>{1, 1}));
+    CHECK(fullSubtractor(0, 1, 1) == (std::vector<int>{0, 1}));
+    CHECK(fullSubtractor(1, 1, 1) == (std::vector<int>{1, 1}));
+    CHECK(subtractBinary({1, 0, 1}, {0, 1, 1}) == (std::vector<int>{0, 0, 1, 0}));
+    CHECK(subtractBinary({0, 1, 1}, {1, 0, 1}) == (std::vector<int>{1, 1, 1, 0}));
+    CHECK(subtractBinary({}, {}).empty());
+    CHECK(multiplyBinary({1, 0, 1}, {0, 1, 1}) == (std::vector<int>{0, 0, 1, 1, 1, 1}));
+    CHECK(multiplyBinary({1, 1}, {1, 1}) == (std::vector<int>{1, 0, 0, 1}));
+    CHECK(multiplyBinary({}, {1}).empty());
+    CHECK(compareBinary({1, 0, 1}, {0, 1, 1}) == (std::vector<int>{1, 0, 0}));
+    CHECK(compareBinary({0, 1, 1}, {1, 0, 1}) == (std::vector<int>{0, 0, 1}));
+    CHECK(compareBinary({1, 0, 1}, {1, 0, 1}) == (std::vector<int>{0, 1, 0}));
+    CHECK(compareBinary({1}, {0, 1}) == (std::vector<int>{0, 1, 0}));
+    CHECK(compareBinary({1, 1}, {0, 1}) == (std::vector<int>{1, 0, 0}));
+    CHECK(compareBinary({1}, {1, 0, 0}) == (std::vector<int>{0, 0, 1}));
+    CHECK(compareBinary({}, {}) == (std::vector<int>{0, 1, 0}));
+    CHECK(priorityEncoder({0, 1, 1}) == (std::vector<int>{1, 0, 1}));
+    CHECK(priorityEncoder({1, 1, 0}) == (std::vector<int>{1, 0, 0}));
+    CHECK(priorityEncoder({0, 0, 0}) == (std::vector<int>{0, 0, 0}));
+    CHECK(priorityEncoder({0, 0, 0, 1}) == (std::vector<int>{1, 1, 1}));
+    CHECK(priorityEncoder({1}) == (std::vector<int>{1, 0}));
+    CHECK(priorityEncoder({0}) == (std::vector<int>{0, 0}));
+    CHECK(priorityEncoder({}).empty());
+    CHECK(bcdToSevenSeg(0) == (std::vector<int>{1, 1, 1, 1, 1, 1, 0}));
+    CHECK(bcdToSevenSeg(1) == (std::vector<int>{0, 1, 1, 0, 0, 0, 0}));
+    CHECK(bcdToSevenSeg(0, true) == (std::vector<int>{0, 0, 0, 0, 0, 0, 1}));
+    CHECK(bcdToSevenSeg(10).empty());
+    CHECK(bcdToSevenSeg(-1).empty());
+    CHECK(sevenSegToBcd(bcdToSevenSeg(7)) == 7);
+    CHECK(sevenSegToBcd(bcdToSevenSeg(4, true), true) == 4);
+    CHECK(sevenSegToBcd({0, 0, 0, 0, 0, 0, 0}) == -1);
+    CHECK(sevenSegToBcd({1, 1}) == -1);
+
+    // ---- counters and shift registers ----
+    ShiftRegister sr;
+    sr.bits = {0, 0, 0, 0};
+    sr = clockShift(sr, 1, 1);
+    CHECK(sr.bits == (std::vector<int>{0, 0, 0, 1}));
+    sr = clockShift(sr, 0, 1);  // no rising edge
+    CHECK(sr.bits == (std::vector<int>{0, 0, 0, 1}));
+    sr = clockShift(sr, 0, 0);
+    sr = clockShift(sr, 0, 1);
+    CHECK(sr.bits == (std::vector<int>{0, 0, 1, 0}));
+    ShiftRegister srEmpty;
+    const ShiftRegister srOne = clockShift(srEmpty, 1, 1);
+    CHECK(srOne.bits == (std::vector<int>{1}));
+
+    Counter cnt;
+    cnt.bits = 4;
+    cnt.value = 0;
+    cnt = clockCounter(cnt, 1, 1, 0);
+    CHECK(cnt.value == 1);
+    cnt = clockCounter(cnt, 1, 1, 0);
+    CHECK(cnt.value == 1);
+    cnt = clockCounter(cnt, 0, 1, 0);
+    cnt = clockCounter(cnt, 1, 1, 0);
+    CHECK(cnt.value == 2);
+    cnt = clockCounter(cnt, 0, 1, 0);
+    cnt = clockCounter(cnt, 1, 1, 1);  // synchronous reset
+    CHECK(cnt.value == 0);
+    cnt = clockCounter(cnt, 0, 0, 0);
+    cnt = clockCounter(cnt, 1, 0, 0);  // disabled
+    CHECK(cnt.value == 0);
+    Counter wrap;
+    wrap.bits = 2;
+    wrap.value = 3;
+    wrap = clockCounter(wrap, 1, 1, 0);
+    CHECK(wrap.value == 0);
+    Counter oneBit;
+    oneBit.bits = 0;
+    oneBit = clockCounter(oneBit, 1, 1, 0);
+    CHECK(oneBit.bits == 1 && oneBit.value == 1);
+    CHECK(bitsToInt({1, 0, 1}) == 5);
+    CHECK(bitsToInt({0, 0, 0}) == 0);
+
+    // ---- gate-level netlist simulation ----
+    LogicCircuit lc(4);  // 0=a, 1=b, 2=sum, 3=carry
+    CHECK(lc.netCount() == 4);
+    CHECK(lc.addGate(Gate::Xor, {0, 1}, 2, 1) == 0);
+    CHECK(lc.addGate(Gate::And, {0, 1}, 3, 1) == 1);
+    CHECK(lc.gateCount() == 2);
+    CHECK(lc.setInput(0, 1));
+    CHECK(lc.setInput(1, 1));
+    CHECK(!lc.setInput(9, 1));
+    CHECK(lc.settle());
+    CHECK(lc.netValue(2) == 0 && lc.netValue(3) == 1);
+    CHECK(lc.setInput(1, 0));
+    CHECK(lc.settle());
+    CHECK(lc.netValue(2) == 1 && lc.netValue(3) == 0);
+    CHECK(!lc.hasPendingEvents());
+    CHECK(lc.time() == 0);
+    CHECK(lc.netValue(-1) == 0 && lc.netValue(99) == 0);
+
+    LogicCircuit timed(4);
+    CHECK(timed.addGate(Gate::Xor, {0, 1}, 2, 1) == 0);
+    CHECK(timed.addGate(Gate::And, {0, 1}, 3, 1) == 1);
+    timed.setInput(0, 1);
+    timed.step();
+    CHECK(timed.time() == 1);
+    CHECK(timed.netValue(2) == 0);
+    CHECK(timed.hasPendingEvents());
+    timed.step();
+    CHECK(timed.time() == 2);
+    CHECK(timed.netValue(2) == 1 && timed.netValue(3) == 0);
+    timed.step();
+    CHECK(timed.time() == 3);
+    timed.step();
+    CHECK(!timed.hasPendingEvents());
+
+    LogicCircuit zeroDelay(2);
+    CHECK(zeroDelay.addGate(Gate::Not, {0}, 1, 0) == 0);
+    zeroDelay.setInput(0, 1);
+    zeroDelay.step();
+    CHECK(zeroDelay.netValue(1) == 0);
+    CHECK(!zeroDelay.hasPendingEvents());
+
+    LogicCircuit bad(2);
+    CHECK(bad.addGate(Gate::And, {}, 1) == -1);
+    CHECK(bad.addGate(Gate::And, {0}, 5) == -1);
+    CHECK(bad.addGate(Gate::And, {7}, 1) == -1);
+    CHECK(bad.addGate(Gate::And, {0}, -1) == -1);
+    CHECK(bad.gateCount() == 0);
+    LogicCircuit emptyLc;
+    CHECK(emptyLc.netCount() == 0 && emptyLc.settle());
+
     if (g_fail == 0) {
         std::cout << "test_circuit_digital: all checks passed\n";
         return 0;

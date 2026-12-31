@@ -122,6 +122,118 @@ std::vector<Implicant> minimizeSop(int nVars, const std::vector<unsigned>& minte
 /// render a sum-of-products: e.g. "A'B + AC", "1" for constant true, "0" for empty
 std::string sopToString(const std::vector<Implicant>& terms, int nVars);
 
+// ============================================================================
+// 5. Arithmetic and code conversion blocks
+// ============================================================================
+
+/// binary reflected Gray code of an MSB-first bit vector; empty -> empty
+std::vector<int> binaryToGray(const std::vector<int>& bits);
+/// inverse Gray -> binary, MSB-first; empty -> empty
+std::vector<int> grayToBinary(const std::vector<int>& gray);
+
+/// {difference, borrowOut} for one full-subtractor bit
+std::vector<int> fullSubtractor(int a, int b, int borrowIn);
+/// two's-complement-free unsigned subtraction, MSB-first bits;
+/// result width = max(|a|,|b|) with leading borrow stored in [0] followed by
+/// the difference bits (size = width + 1); empty when both inputs are empty
+std::vector<int> subtractBinary(const std::vector<int>& a, const std::vector<int>& b,
+                                int borrowIn = 0);
+/// unsigned binary product, MSB-first; width = |a| + |b|; empty on empty input
+std::vector<int> multiplyBinary(const std::vector<int>& a, const std::vector<int>& b);
+/// unsigned magnitude comparator on MSB-first bit vectors (short vectors are
+/// zero-extended on the left); returns {greater, equal, less}
+std::vector<int> compareBinary(const std::vector<int>& a, const std::vector<int>& b);
+
+/// priority encoder: requests[0] has the highest priority; returns
+/// [valid, code bits MSB-first] with code width = max(1, ceil(log2(n)));
+/// valid = 0 and all-zero code when no request is active; empty for empty input
+std::vector<int> priorityEncoder(const std::vector<int>& requests);
+
+/// 7-segment display pattern for a decimal digit 0..9, segments
+/// {a,b,c,d,e,f,g} active-high (common cathode); commonAnode inverts every
+/// segment. Empty vector for an out-of-range digit.
+std::vector<int> bcdToSevenSeg(int digit, bool commonAnode = false);
+/// inverse of bcdToSevenSeg: returns the digit 0..9, or -1 for an unknown pattern
+int sevenSegToBcd(const std::vector<int>& segments, bool commonAnode = false);
+
+// ============================================================================
+// 6. Sequential counters and shift registers
+// ============================================================================
+
+struct ShiftRegister {
+    std::vector<int> bits;  ///< parallel output, MSB-first (index 0 = Q0/oldest)
+    int lastClock = 0;      ///< previous clock level for rising-edge detection
+};
+
+/// positive-edge-triggered serial-in parallel-out shift register:
+/// on a rising clock the bits shift toward the MSB and `serialIn` enters at
+/// the LSB. An empty `bits` vector becomes a 1-bit register on first clock.
+ShiftRegister clockShift(ShiftRegister state, int serialIn, int clock);
+
+struct Counter {
+    int value = 0;      ///< current count in [0, 2^bits - 1]
+    int bits = 4;       ///< register width (1..16)
+    int lastClock = 0;  ///< previous clock level for rising-edge detection
+};
+
+/// positive-edge-triggered binary up counter with synchronous reset and
+/// enable (checked on the rising edge); wraps modulo 2^bits
+Counter clockCounter(Counter state, int clock, int enable = 1, int reset = 0);
+/// binary value of an MSB-first bit vector (extra bits beyond 31 are ignored)
+int bitsToInt(const std::vector<int>& bits);
+
+// ============================================================================
+// 7. Gate-level netlist simulation (unit-delay / transport delay)
+// ----------------------------------------------------------------------------
+// Nets are numbered 0..netCount-1. Add gates with addGate(); drive inputs via
+// setInput(); call settle() for a zero-delay combinational fixed point or
+// step() to advance simulated time by one tick and propagate scheduled events.
+// ============================================================================
+
+class LogicCircuit {
+public:
+    explicit LogicCircuit(int netCount = 0);
+
+    int netCount() const { return static_cast<int>(netValues_.size()); }
+    int gateCount() const { return static_cast<int>(gates_.size()); }
+
+    /// add a gate driving `output`; returns the gate index, or -1 when an
+    /// input/output net is out of range or inputs is empty. delay >= 0 ticks.
+    int addGate(Gate type, const std::vector<int>& inputs, int output, int delay = 1);
+
+    /// set an input net to 0/1; returns false when the net is out of range
+    bool setInput(int net, int value);
+
+    /// evaluate every gate against current net values until stable (no delay)
+    bool settle(int maxIterations = 100);
+
+    /// advance one tick: apply due events, then evaluate gates and schedule
+    /// output changes at time + gate delay
+    void step();
+
+    int time() const { return time_; }
+    bool hasPendingEvents() const;
+    int netValue(int net) const;
+    const std::vector<int>& netValues() const { return netValues_; }
+
+private:
+    struct GateInst {
+        Gate type;
+        std::vector<int> inputs;
+        int output;
+        int delay;
+    };
+    struct Event {
+        int time;
+        int net;
+        int value;
+    };
+    std::vector<GateInst> gates_;
+    std::vector<int> netValues_;
+    std::vector<Event> events_;
+    int time_ = 0;
+};
+
 } // namespace digital
 } // namespace cao2
 #endif

@@ -28,6 +28,26 @@
 - `minimizeSop(nVars, minterms, dontCares)`：Quine–McCluskey，1~8 变量
 - `sopToString(terms, nVars)`：`A'B + AC` 形式；常量真为 `1`、假为 `0`
 
+**算术与编码**
+
+- `binaryToGray` / `grayToBinary`：二进制与格雷码互转（MSB 在前）
+- `fullSubtractor`：`{difference, borrowOut}`；`subtractBinary`：`{借位, 差位...}`
+- `multiplyBinary`：无符号乘法，位宽 `|a|+|b|`；`compareBinary`：`{大于, 等于, 小于}`
+- `priorityEncoder`：`requests[0]` 优先级最高，返回 `[valid, 编码位...]`
+- `bcdToSevenSeg` / `sevenSegToBcd`：七段数码管（共阴/共阳）
+
+**计数器与移位寄存器**
+
+- `clockShift(ShiftRegister, serialIn, clock)`：上升沿串入并出移位，MSB 先移出
+- `clockCounter(Counter, clock, enable, reset)`：上升沿同步复位/使能二进制加计数，自动回绕
+- `bitsToInt`：MSB 在前位向量转整数（取低 31 位）
+
+**门级网表仿真 `LogicCircuit`**
+
+- `addGate(type, inputs, output, delay)`：构建门级连接，支持传播延迟（0 延迟即时迭代）
+- `setInput` / `settle()`（零延迟组合逻辑不动点）/ `step()`（按 tick 推进并派发事件）
+- `netValue` / `netValues` / `hasPendingEvents` / `time` 查询完整节点状态
+
 ## 构建与测试
 
 顶层构建自动加入 `cao2_digital` 与测试 `test_digital`：

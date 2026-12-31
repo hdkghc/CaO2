@@ -378,5 +378,296 @@ std::string sopToString(const std::vector<Implicant>& terms, int nVars) {
     return out;
 }
 
+// ============================================================================
+// Arithmetic and code conversion blocks
+// ============================================================================
+
+std::vector<int> binaryToGray(const std::vector<int>& bits) {
+    if (bits.empty()) return {};
+    std::vector<int> out(bits.size(), 0);
+    int prev = 0;
+    for (std::size_t i = 0; i < bits.size(); ++i) {
+        const int b = bit(bits[i]);
+        out[i] = b ^ prev;
+        prev = b;
+    }
+    return out;
+}
+
+std::vector<int> grayToBinary(const std::vector<int>& gray) {
+    if (gray.empty()) return {};
+    std::vector<int> out(gray.size(), 0);
+    int acc = 0;
+    for (std::size_t i = 0; i < gray.size(); ++i) {
+        acc ^= bit(gray[i]);
+        out[i] = acc;
+    }
+    return out;
+}
+
+std::vector<int> fullSubtractor(int a, int b, int borrowIn) {
+    const int x = bit(a);
+    const int y = bit(b);
+    const int bin = bit(borrowIn);
+    const int diff = x ^ y ^ bin;
+    const int borrow = ((!x) & (y | bin)) | (y & bin);
+    return {diff, borrow};
+}
+
+std::vector<int> subtractBinary(const std::vector<int>& a, const std::vector<int>& b,
+                                int borrowIn) {
+    const std::size_t wa = a.size();
+    const std::size_t wb = b.size();
+    const std::size_t w = std::max(wa, wb);
+    if (w == 0) return {};
+    std::vector<int> out(w + 1, 0);
+    int borrow = bit(borrowIn);
+    for (std::size_t k = 0; k < w; ++k) {
+        const int ba = (k < wa) ? bit(a[wa - 1 - k]) : 0;
+        const int bb = (k < wb) ? bit(b[wb - 1 - k]) : 0;
+        const int d = ba - bb - borrow;
+        out[w - k] = ((d % 2) + 2) % 2;
+        borrow = d < 0 ? 1 : 0;
+    }
+    out[0] = borrow;
+    return out;
+}
+
+std::vector<int> multiplyBinary(const std::vector<int>& a, const std::vector<int>& b) {
+    const std::size_t wa = a.size();
+    const std::size_t wb = b.size();
+    if (wa == 0 || wb == 0) return {};
+    const std::size_t w = wa + wb;
+    std::vector<int> acc(w, 0);  // LSB-first partial products
+    for (std::size_t i = 0; i < wa; ++i) {
+        if (!bit(a[wa - 1 - i])) continue;
+        for (std::size_t j = 0; j < wb; ++j) {
+            if (bit(b[wb - 1 - j])) acc[i + j] += 1;
+        }
+    }
+    for (std::size_t k = 0; k + 1 < w; ++k) {
+        acc[k + 1] += acc[k] >> 1;
+        acc[k] &= 1;
+    }
+    acc[w - 1] &= 1;
+    std::vector<int> out(w, 0);
+    for (std::size_t k = 0; k < w; ++k) out[k] = acc[w - 1 - k];
+    return out;
+}
+
+std::vector<int> compareBinary(const std::vector<int>& a, const std::vector<int>& b) {
+    const std::size_t wa = a.size();
+    const std::size_t wb = b.size();
+    const std::size_t w = std::max(wa, wb);
+    for (std::size_t i = 0; i < w; ++i) {
+        const int ba = (i < w - wa) ? 0 : bit(a[i - (w - wa)]);
+        const int bb = (i < w - wb) ? 0 : bit(b[i - (w - wb)]);
+        if (ba != bb) return ba > bb ? std::vector<int>{1, 0, 0} : std::vector<int>{0, 0, 1};
+    }
+    return {0, 1, 0};
+}
+
+std::vector<int> priorityEncoder(const std::vector<int>& requests) {
+    if (requests.empty() || requests.size() > 65536) return {};
+    const int n = static_cast<int>(requests.size());
+    int width = 1;
+    while ((1 << width) < n) ++width;
+    std::vector<int> out(static_cast<std::size_t>(width) + 1, 0);
+    int active = -1;
+    for (int i = 0; i < n; ++i) {
+        if (bit(requests[static_cast<std::size_t>(i)])) {
+            active = i;
+            break;
+        }
+    }
+    if (active < 0) return out;
+    out[0] = 1;
+    for (int b = 0; b < width; ++b) {
+        out[static_cast<std::size_t>(width - b)] = (active >> b) & 1;
+    }
+    return out;
+}
+
+namespace {
+
+// segments {a,b,c,d,e,f,g} for digits 0..9 (active-high)
+const int kSevenSeg[10][7] = {
+    {1, 1, 1, 1, 1, 1, 0},  // 0
+    {0, 1, 1, 0, 0, 0, 0},  // 1
+    {1, 1, 0, 1, 1, 0, 1},  // 2
+    {1, 1, 1, 1, 0, 0, 1},  // 3
+    {0, 1, 1, 0, 0, 1, 1},  // 4
+    {1, 0, 1, 1, 0, 1, 1},  // 5
+    {1, 0, 1, 1, 1, 1, 1},  // 6
+    {1, 1, 1, 0, 0, 0, 0},  // 7
+    {1, 1, 1, 1, 1, 1, 1},  // 8
+    {1, 1, 1, 1, 0, 1, 1},  // 9
+};
+
+} // namespace
+
+std::vector<int> bcdToSevenSeg(int digit, bool commonAnode) {
+    if (digit < 0 || digit > 9) return {};
+    std::vector<int> out(7, 0);
+    for (int i = 0; i < 7; ++i) {
+        const int active = kSevenSeg[digit][i];
+        out[static_cast<std::size_t>(i)] = commonAnode ? !active : active;
+    }
+    return out;
+}
+
+int sevenSegToBcd(const std::vector<int>& segments, bool commonAnode) {
+    if (segments.size() != 7) return -1;
+    for (int d = 0; d < 10; ++d) {
+        bool match = true;
+        for (int i = 0; i < 7; ++i) {
+            const int want = commonAnode ? !kSevenSeg[d][i] : kSevenSeg[d][i];
+            if (bit(segments[static_cast<std::size_t>(i)]) != want) {
+                match = false;
+                break;
+            }
+        }
+        if (match) return d;
+    }
+    return -1;
+}
+
+// ============================================================================
+// Sequential counters and shift registers
+// ============================================================================
+
+ShiftRegister clockShift(ShiftRegister state, int serialIn, int clock) {
+    if (state.bits.empty()) state.bits.assign(1, 0);
+    const int clk = bit(clock);
+    const bool rise = (clk == 1 && state.lastClock == 0);
+    if (rise) {
+        for (std::size_t i = 0; i + 1 < state.bits.size(); ++i) {
+            state.bits[i] = bit(state.bits[i + 1]);
+        }
+        state.bits.back() = bit(serialIn);
+    }
+    state.lastClock = clk;
+    return state;
+}
+
+Counter clockCounter(Counter state, int clock, int enable, int reset) {
+    state.bits = std::max(1, std::min(16, state.bits));
+    const int mask = (1 << state.bits) - 1;
+    state.value &= mask;
+    const int clk = bit(clock);
+    const bool rise = (clk == 1 && state.lastClock == 0);
+    if (rise) {
+        if (bit(reset)) state.value = 0;
+        else if (bit(enable)) state.value = (state.value + 1) & mask;
+    }
+    state.lastClock = clk;
+    return state;
+}
+
+int bitsToInt(const std::vector<int>& bits) {
+    const std::size_t n = bits.size();
+    const std::size_t start = n > 31 ? n - 31 : 0;
+    int v = 0;
+    for (std::size_t i = start; i < n; ++i) v = (v << 1) | bit(bits[i]);
+    return v;
+}
+
+// ============================================================================
+// Gate-level netlist simulation
+// ============================================================================
+
+LogicCircuit::LogicCircuit(int netCount)
+    : netValues_(netCount > 0 ? static_cast<std::size_t>(netCount) : 0, 0) {}
+
+int LogicCircuit::addGate(Gate type, const std::vector<int>& inputs, int output, int delay) {
+    if (inputs.empty() || output < 0 || output >= netCount()) return -1;
+    for (int in : inputs) {
+        if (in < 0 || in >= netCount()) return -1;
+    }
+    GateInst g;
+    g.type = type;
+    g.inputs = inputs;
+    g.output = output;
+    g.delay = std::max(0, delay);
+    gates_.push_back(std::move(g));
+    return static_cast<int>(gates_.size()) - 1;
+}
+
+bool LogicCircuit::setInput(int net, int value) {
+    if (net < 0 || net >= netCount()) return false;
+    netValues_[static_cast<std::size_t>(net)] = bit(value);
+    return true;
+}
+
+bool LogicCircuit::settle(int maxIterations) {
+    if (maxIterations <= 0) return false;
+    for (int iter = 0; iter < maxIterations; ++iter) {
+        bool changed = false;
+        for (const GateInst& g : gates_) {
+            std::vector<int> vals;
+            vals.reserve(g.inputs.size());
+            for (int in : g.inputs) vals.push_back(netValues_[static_cast<std::size_t>(in)]);
+            const int out = evalGate(g.type, vals);
+            if (out != netValues_[static_cast<std::size_t>(g.output)]) {
+                netValues_[static_cast<std::size_t>(g.output)] = out;
+                changed = true;
+            }
+        }
+        if (!changed) {
+            events_.clear();  // settled state overrides pending transitions
+            return true;
+        }
+    }
+    return false;
+}
+
+void LogicCircuit::step() {
+    ++time_;
+    // 1. apply due events (later insertions win for the same net)
+    std::vector<Event> pending;
+    pending.reserve(events_.size());
+    for (const Event& e : events_) {
+        if (e.time <= time_) {
+            netValues_[static_cast<std::size_t>(e.net)] = bit(e.value);
+        } else {
+            pending.push_back(e);
+        }
+    }
+    events_.swap(pending);
+    // 2. evaluate gates; delay-0 changes iterate to a fixed point this tick
+    for (int pass = 0; pass <= gateCount(); ++pass) {
+        bool immediateChange = false;
+        for (const GateInst& g : gates_) {
+            std::vector<int> vals;
+            vals.reserve(g.inputs.size());
+            for (int in : g.inputs) vals.push_back(netValues_[static_cast<std::size_t>(in)]);
+            const int out = evalGate(g.type, vals);
+            const int current = netValues_[static_cast<std::size_t>(g.output)];
+            if (out == current) continue;
+            if (g.delay == 0) {
+                netValues_[static_cast<std::size_t>(g.output)] = out;
+                immediateChange = true;
+                continue;
+            }
+            bool duplicate = false;
+            for (const Event& e : events_) {
+                if (e.net == g.output && e.value == out && e.time == time_ + g.delay) {
+                    duplicate = true;
+                    break;
+                }
+            }
+            if (!duplicate) events_.push_back(Event{time_ + g.delay, g.output, out});
+        }
+        if (!immediateChange) break;
+    }
+}
+
+bool LogicCircuit::hasPendingEvents() const { return !events_.empty(); }
+
+int LogicCircuit::netValue(int net) const {
+    if (net < 0 || net >= netCount()) return 0;
+    return netValues_[static_cast<std::size_t>(net)];
+}
+
 } // namespace digital
 } // namespace cao2
