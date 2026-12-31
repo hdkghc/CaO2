@@ -22,6 +22,7 @@
 
 #include <complex>
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 namespace cao2 {
@@ -175,6 +176,8 @@ enum class Waveform {
     Dc,     ///< constant `value`
     Sine,   ///< sineOffset + sineAmplitude * sin(2*pi*sineFreq*t)
     Pulse,  ///< SPICE PULSE(v1 v2 delay rise fall width period)
+    Pwl,    ///< piecewise-linear breakpoints (t, v) in `pwl`, clamped outside
+    Exp,    ///< SPICE EXP(v1 v2 td1 tau1 td2 tau2)
 };
 
 struct Element {
@@ -201,6 +204,15 @@ struct Element {
     double pulseFall = 0.0;
     double pulseWidth = 0.0;
     double pulsePeriod = 0.0;
+    // pwl: breakpoints (time, value); linear interpolation, clamped at the ends
+    std::vector<std::pair<double, double>> pwl;
+    // exp: v1 + (v2-v1)*(1-exp(-(t-td1)/tau1)) charging, decays to v1 from td2
+    double expV1 = 0.0;
+    double expV2 = 0.0;
+    double expTd1 = 0.0;
+    double expTau1 = 1e-6;
+    double expTd2 = 0.0;
+    double expTau2 = 1e-6;
 
     // ---- diode model (Shockley) ----
     double diodeIs = 1e-14;  ///< saturation current (A)
@@ -258,6 +270,9 @@ Element vcSwitch(int a, int b, int ctrlA, int ctrlB, double vth = 0.5, double ro
                  double roff = 1e9, double hys = 0.0);
 /// ideal op-amp: output V(a)-V(b) = gain * (V(ctrlA)-V(ctrlB))
 Element opamp(int a, int b, int ctrlA, int ctrlB, double gain = 1e6);
+
+/// instantaneous value of an independent source's waveform at time t
+double sourceValueAt(const Element& e, double t);
 
 // ============================================================================
 // Detailed analysis results (node voltages + every element's V/I/P)

@@ -367,6 +367,36 @@ Netlist parseNetlist(const std::string& text) {
                         ++i;
                     }
                     e.waveform = Waveform::Pulse;
+                } else if (t == "pwl") {
+                    ++i;
+                    while (i < tok.size()) {
+                        double tv = 0.0, vv = 0.0;
+                        if (!parseNumber(tok[i], tv)) break;
+                        if (i + 1 >= tok.size() || !parseNumber(tok[i + 1], vv)) {
+                            return fail(L.line, "PWL needs time/value pairs in " + head);
+                        }
+                        e.pwl.emplace_back(tv, vv);
+                        i += 2;
+                    }
+                    if (e.pwl.size() < 2)
+                        return fail(L.line, "PWL needs at least two points in " + head);
+                    std::sort(e.pwl.begin(), e.pwl.end(),
+                              [](const std::pair<double, double>& a,
+                                 const std::pair<double, double>& b) {
+                                  return a.first < b.first;
+                              });
+                    e.waveform = Waveform::Pwl;
+                } else if (t == "exp") {
+                    ++i;
+                    double* fields[6] = {&e.expV1,  &e.expV2,  &e.expTd1,
+                                         &e.expTau1, &e.expTd2, &e.expTau2};
+                    for (int k = 0; k < 6 && i < tok.size(); ++k) {
+                        double val = 0.0;
+                        if (!parseNumber(tok[i], val)) break;
+                        *fields[k] = val;
+                        ++i;
+                    }
+                    e.waveform = Waveform::Exp;
                 } else {
                     double val = 0.0;
                     if (!parseNumber(t, val))

@@ -37,6 +37,7 @@ namespace spice {
  *   Cname n1 n2 value
  *   Lname n1 n2 value
  *   Vname n+ n- [DC] value [AC mag [phase]] [SIN(vo va freq)] [PULSE(v1 v2 td tr tf pw per)]
+ *                                            [PWL(t1 v1 t2 v2 ...)] [EXP(v1 v2 td1 tau1 td2 tau2)]
  *   Iname n+ n- (same spec as V)
  *   Ename n+ n- nc+ nc- gain                  VCVS
  *   Gname n+ n- nc+ nc- gm                    VCCS

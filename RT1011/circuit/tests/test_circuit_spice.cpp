@@ -602,6 +602,68 @@ int main() {
         CHECK(r.error.find("line 1") != std::string::npos);
     }
 
+    // ======================================================================
+    // PWL / EXP sources
+    // ======================================================================
+    {
+        const SpiceResult r = runSpice(
+            "* pwl ramp\n"
+            "V1 in 0 PWL(0 0 1m 5 2m 5)\n"
+            "R1 in 0 1k\n"
+            ".tran 0.25m 2m\n"
+            ".end\n");
+        CHECK(r.ok);
+        CHECK(r.tran.ok);
+        const int idx = r.tran.time.size() > 4 ? static_cast<int>(std::lround(0.25e-3 / 0.25e-3)) : -1;
+        CHECK(idx > 0 && static_cast<std::size_t>(idx) < r.tran.time.size());
+        if (idx > 0 && static_cast<std::size_t>(idx) < r.tran.time.size()) {
+            // node "in" is node index 1
+            CHECK_NEAR(r.tran.nodeVoltages[1][static_cast<std::size_t>(idx)], 1.25, 1e-3);
+            CHECK_NEAR(r.tran.nodeVoltages[1].back(), 5.0, 1e-3);
+        }
+    }
+    {
+        const SpiceResult bad = runSpice("V1 in 0 PWL(0 0 1)\nR1 in 0 1k\n.tran 1m 2m\n.end\n");
+        CHECK(!bad.ok);
+        CHECK(bad.error.find("line 1") != std::string::npos);
+        const SpiceResult bad2 = runSpice("V1 in 0 PWL(0)\nR1 in 0 1k\n.end\n");
+        CHECK(!bad2.ok);
+    }
+    {
+        const SpiceResult r = runSpice(
+            "* exp source\n"
+            "V1 in 0 EXP(0 5 0 1m 2m 1m)\n"
+            "R1 in 0 1k\n"
+            ".tran 0.5m 3m\n"
+            ".end\n");
+        CHECK(r.ok && r.tran.ok);
+        const double t1 = 5.0 * (1.0 - std::exp(-1.0));
+        const double t2 = 5.0 * (1.0 - std::exp(-2.0));
+        const double t3 = 5.0 * (1.0 - std::exp(-3.0)) - 5.0 * (1.0 - std::exp(-1.0));
+        if (r.tran.time.size() >= 7 && r.tran.nodeVoltages.size() >= 2) {
+            CHECK_NEAR(r.tran.nodeVoltages[1][2], t1, 1e-3);  // t = 1 ms
+            CHECK_NEAR(r.tran.nodeVoltages[1][4], t2, 1e-3);  // t = 2 ms
+            CHECK_NEAR(r.tran.nodeVoltages[1][6], t3, 1e-3);  // t = 3 ms
+        } else {
+            CHECK(false);
+        }
+    }
+    {
+        Element e;
+        e.type = ElementType::VoltageSource;
+        e.value = 9.0;
+        e.waveform = Waveform::Pwl;
+        e.pwl = {{0.0, 0.0}, {1.0, 2.0}, {2.0, 0.0}};
+        CHECK_NEAR(sourceValueAt(e, -1.0), 0.0, 1e-12);
+        CHECK_NEAR(sourceValueAt(e, 0.5), 1.0, 1e-12);
+        CHECK_NEAR(sourceValueAt(e, 1.5), 1.0, 1e-12);
+        CHECK_NEAR(sourceValueAt(e, 5.0), 0.0, 1e-12);
+        Element empty;
+        empty.value = 3.0;
+        empty.waveform = Waveform::Pwl;
+        CHECK_NEAR(sourceValueAt(empty, 1.0), 3.0, 1e-12);
+    }
+
     if (g_fail == 0) {
         std::cout << "test_circuit_spice: all checks passed\n";
         return 0;

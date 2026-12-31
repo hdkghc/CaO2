@@ -111,3 +111,8 @@ ctest --test-dir build --output-on-failure
 
 - 阶段：模拟器件（线性 + 非线性 + 开关 + 运放）、SPICE 网表、完整 V/I/P 信息输出与交互 CLI 已实现（4 个测试，随顶层 ctest 运行）
 - 版权：GPLv3，hdkghc
+
+## 波形扩展（v0.5）
+
+- 独立源除 `SIN` / `PULSE` / `DC` / `AC` 外，新增 `PWL(t1 v1 t2 v2 ...)`（分段线性，端点外钳位）与 `EXP(v1 v2 td1 tau1 td2 tau2)`；`sourceValueAt(element, t)` 公开供外部查询。
+- 解析时 PWL 点对按时间升序排序，少于两点或缺值对报带行号的错误。

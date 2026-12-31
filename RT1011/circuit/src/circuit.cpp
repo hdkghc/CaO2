@@ -274,6 +274,8 @@ void stampVccs(std::vector<std::vector<std::complex<double>>>& A, int a, int b, 
     if (b > 0 && ctrlB > 0) A[b - 1][ctrlB - 1] += C(gm, 0.0);
 }
 
+} // namespace
+
 // Evaluate an independent source waveform at time t (used by transientSolve).
 double sourceValueAt(const Element& e, double t) {
     switch (e.waveform) {
@@ -281,6 +283,28 @@ double sourceValueAt(const Element& e, double t) {
         return e.value;
     case Waveform::Sine:
         return e.sineOffset + e.sineAmplitude * std::sin(2.0 * kPi * e.sineFreq * t);
+    case Waveform::Pwl: {
+        if (e.pwl.empty()) return e.value;
+        if (t <= e.pwl.front().first) return e.pwl.front().second;
+        for (std::size_t i = 1; i < e.pwl.size(); ++i) {
+            const double t0 = e.pwl[i - 1].first, v0 = e.pwl[i - 1].second;
+            const double t1 = e.pwl[i].first, v1 = e.pwl[i].second;
+            if (t <= t1) {
+                if (!(t1 > t0)) return v1;
+                return v0 + (v1 - v0) * ((t - t0) / (t1 - t0));
+            }
+        }
+        return e.pwl.back().second;
+    }
+    case Waveform::Exp: {
+        if (t <= e.expTd1) return e.expV1;
+        const double rise = (e.expV2 - e.expV1) *
+                            (1.0 - std::exp(-(t - e.expTd1) / std::max(e.expTau1, 1e-30)));
+        if (t <= e.expTd2) return e.expV1 + rise;
+        const double fall = (e.expV1 - e.expV2) *
+                            (1.0 - std::exp(-(t - e.expTd2) / std::max(e.expTau2, 1e-30)));
+        return e.expV1 + rise + fall;
+    }
     case Waveform::Pulse: {
         const double v1 = e.pulseV1;
         const double v2 = e.pulseV2;
@@ -298,6 +322,8 @@ double sourceValueAt(const Element& e, double t) {
     }
     return e.value;
 }
+
+namespace {
 
 inline double nodeVoltage(const std::vector<double>& nodeV, int node) {
     return (node > 0 && static_cast<std::size_t>(node) < nodeV.size())
