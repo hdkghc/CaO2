@@ -11,11 +11,16 @@ CaO2 双核图形计算器的**符号计算核**。MIMXRT1011 专职处理 AST �
 ```
 RT1011/
 ├── README.md  本文件：计算核总览
-└── cas/       CAS 符号计算引擎（详见 cas/README.md）
-    ├── CMakeLists.txt
-    ├── include/cas/   公共头文件
-    ├── src/           引擎实现
-    └── tests/         主机侧测试套件（ctest）
+├── cas/         CAS 符号计算引擎（详见 cas/README.md）
+│   ├── CMakeLists.txt
+│   ├── include/cas/   公共头文件
+│   ├── src/           引擎实现
+│   └── tests/         主机侧测试套件（ctest）
+├── statistics/  统计（描述统计/回归/直方图，详见 statistics/README.md）
+├── distribution/ 概率分布（pdf/cdf/分位数 + 采样，详见 distribution/README.md）
+├── plotting/    绘图（表达式求值/采样/刻度/像素映射，详见 plotting/README.md）
+├── circuit/     模拟电路模块（公式 + MNA + SPICE 网表 + 二极管，详见 circuit/README.md）
+└── digital/     基础数字电路模块（门/加法器/触发器/QM 最小化，详见 digital/README.md）
 ```
 
 ## 硬件约束（来自硬件设计）
@@ -35,8 +40,8 @@ mkdir build && cd build
 cmake .. && cmake --build . -j1 && ctest
 ```
 
-主机侧 14 个测试套件覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
-极限、ODE、内存守护等；目标平台部署说明见 `cas/README.md`。
+主机侧 25 个测试套件（CAS 19 + circuit 2 + digital 1 + statistics 1 + distribution 1 + plotting 1）覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
+极限、ODE、内存守护、SPICE 电路仿真、二极管非线性、基础数字电路、统计回归、概率分布与绘图采样等；目标平台部署说明见 `cas/README.md`。
 
 ## 设计约定
 

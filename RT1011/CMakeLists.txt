@@ -11,8 +11,8 @@
 set(CAS_BUILD_TESTS ${CAO2_BUILD_CAS_TESTS} CACHE BOOL "" FORCE)
 add_subdirectory(cas)
 
-# Additional calculator modules
-foreach(mod statistics distribution chemistry plotting circuit)
+# Additional calculator modules (each in its own directory/target)
+foreach(mod statistics distribution plotting circuit digital)
     if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/${mod}/CMakeLists.txt)
         add_subdirectory(${mod})
     endif()

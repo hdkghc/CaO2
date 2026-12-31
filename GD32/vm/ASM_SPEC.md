@@ -10,7 +10,7 @@
 - 定长指令：`opcode:uint8` + 可选立即数（小端）
 - 操作数栈：深度上限 64（编译期可配）
 - 无寄存器；局部变量用槽（slot）
-- 计算核调用统一走 `CALL`，由 VM 分派到 CAS / 统计 / 分布 / 化学 / 绘图 / 电路模块
+- 计算核调用统一走 `CALL`，由 VM 分派到 CAS / 统计 / 分布 / 绘图 / 电路模块
 
 ## 指令表
 
@@ -39,8 +39,7 @@
 | 1 | diff/integrate/solve/lim | CAS |
 | 2 | mean/stddev/variance | statistics |
 | 3 | normalCdf/binomialPmf | distribution |
-| 4 | molarMass | chemistry |
-| 5 | voltageDivider/impedance | circuit |
+| 4 | voltageDivider/impedance | circuit |
 
 ## 文本汇编格式（供汇编器解析）
 
