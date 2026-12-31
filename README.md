@@ -30,7 +30,7 @@ CaO2 (Calcium Dioxide) 是双核异构架构的高性能图形计算器：把**�
 
 ```bash
 mkdir build && cd build
-cmake ..                                        # 默认：计算核心 + 27 主机测试
+cmake ..                                        # 默认：计算核心 + 27 主机测试（GTK 开启后 29）
 cmake -DCAO2_BUILD_GTK_SIM=ON ..                 # GTK 图形化模拟器
 cmake -DCAO2_BUILD_FIRMWARE=ON ..                # RT1011 + GD32 固件（需各自 SDK）
 cmake -DCAO2_BUILD_VM_TOOLS=ON ..                 # GD32 ASM VM 的 host 验证工具

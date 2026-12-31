@@ -32,11 +32,11 @@ CaO2/
 ├── CMakeLists.txt            顶层构建：4 个 option 控制编译方向
 ├── RT1011/                   计算核（所有计算模块，平台无关 C++）
 │   ├── cas/                  CAS 符号计算引擎（cascore + 19 测试）
-│   ├── statistics/           统计（描述统计/分位数/回归/直方图，1 测试）
-│   ├── distribution/         概率分布（pdf/cdf/分位数 + 采样，1 测试）
-│   ├── plotting/             绘图（表达式求值/函数/参数/极坐标采样/刻度/像素映射，1 测试）
-│   ├── circuit/              电路模拟（MNA + SPICE 网表 + BJT/MOSFET/JFET/开关/运放 + CLI，4 测试）
-│   └── digital/              基础数字电路（门/加法器/MUX/触发器/QM 最小化，1 测试）
+│   ├── statistics/           统计（描述统计/分位数/回归/直方图/箱线图/相关矩阵/假设检验/置信区间，1 测试）
+│   ├── distribution/         概率分布（22 族 pdf/cdf/分位数/矩 + 统一分派 + 采样，1 测试）
+│   ├── plotting/             绘图（表达式求值/采样/刻度/像素映射/数值微积分/求根/SVG，1 测试）
+│   ├── circuit/              电路模拟（MNA + SPICE 网表 + BJT/MOSFET/JFET/开关/运放 + PWL/EXP + CLI，4 测试）
+│   └── digital/              基础数字电路（门/算术/编码/计数器/触发器/QM/门级网表仿真，1 测试）
 ├── GD32/                     控制核
 │   └── vm/                   ASM 指令集 + 栈式 VM（翻译执行，GD32 固件组件）
 ├── sdk/                      复杂程序 SDK：**仅接口契约，无实现、不可链接**
@@ -59,7 +59,7 @@ CaO2/
 | RT1011/statistics | 可用，测试全过 | 1/1 套件：均值/方差/分位数/IQR/偏度峰度、协方差/相关系数/Spearman、线性/多项式/指数/幂回归、直方图/频数表、滑动平均/秩/Z 分数 |
 | RT1011/distribution | 可用，测试全过 | 1/1 套件：正态/均匀/指数/二项/泊松/几何/负二项/超几何/伽马/卡方/t/F/对数正态/Logistic/Beta 的 pdf/pmf/cdf/分位数 + 固定种子采样 |
 | RT1011/plotting | 可用，测试全过 | 1/1 套件：自包含表达式编译器（隐式乘法/常用函数）、函数/参数/极坐标采样、NaN 断点、autoFit、nice 刻度、像素映射 |
-| GTK 模拟器 | 可编译可运行 | 表达式→CAS 求值；UI 皮肤待补 |
+| GTK 模拟器 | 可运行 | 六页签：CAS / 绘图(Cairo+SVG导出) / 电路 SPICE / 统计 / 概率分布 / 数字逻辑；`--selftest` 无头自检 |
 | 固件（RT1011/GD32） | 骨架 | 需各自 SDK + 启动代码；flash-tool 待实现 |
 | GD32/vm（栈式路径） | 已实现 | 自定义栈式 ASM，`1+2*3 → ASM → VM → 7` 已验证 |
 | GD32/vm（ARM 路径） | **规格已写，待团队实现** | `ARM_VM_SPEC.md`：g++→Thumb-2 asm→翻译执行 |
@@ -83,7 +83,7 @@ CaO2/
 5. **图用稠密矩阵存储**（`vector<vector<Rational>>`），不要用 AST 节点模拟图。
 6. **计算模块平台无关**：放 `RT1011/` 各子目录，GTK 与固件共用同一套代码。
 7. **池大小**：`CAS_POOL_SIZE` 编译期可配（默认 4096，固件 8192）；经 `ExptreePool::setBacking()` 路由 PSRAM。
-8. **测试门槛**：修改后必须顶层全新构建 + `ctest` 全过（当前 27/27：CAS 19 + circuit 4 + digital 1 + statistics 1 + distribution 1 + plotting 1），`test_memory` 池归零；不达标不提交。
+8. **测试门槛**：修改后必须顶层全新构建 + `ctest` 全过（当前 29/29：CAS 19 + circuit 4 + digital 1 + statistics 1 + distribution 1 + plotting 1 + GUI 后端 1 + GUI 自检 1），`test_memory` 池归零；不达标不提交。
 9. **提交纪律**：`build*` 目录已被 .gitignore 忽略，不提交构建产物；
    `hardware/CaO2/` 下 `Flori-KiCad-Library/`、`devices/`、`fp-lib-table` 是既有未跟踪文件，与软件无关，勿动。
 10. **先读再改**：改模块前先读其头文件契约与现有测试。
@@ -92,7 +92,7 @@ CaO2/
 
 ```bash
 mkdir build && cd build
-cmake ..                                   # 默认：计算核心 + 27 主机测试
+cmake ..                                   # 默认：计算核心 + 27 主机测试（GTK 开启后 29）
 cmake --build . -j1 && ctest --output-on-failure
 
 # 方向 1：GTK 图形化模拟器
@@ -136,6 +136,8 @@ cmake -DCAO2_BUILD_VM_TOOLS=ON .. && cmake --build . -j1 --target vm-demo sdk2as
 - 计算部分按功能拆为多模块，全部放 `RT1011/` 下作为平台无关代码（本轮）。
 - 化学模块移除（用户要求），模块列表与构建引用同步清理。
 - 编译提供 GTK 模拟器、双核固件两方向；GD32 ASM VM 的 host 工具为附加路径（本轮）。
+- 默认构建类型 Release（未指定 `CMAKE_BUILD_TYPE` 时）；可选 `-DCAO2_ENABLE_LTO=ON` 开启 LTO。
+- 性能基线（主机，5 万点二极管 `.dc` 扫描）：RSS 24.7 MB → 20.2 MB，耗时 3.72 s → 0.42 s；29 套测试 2.44 s → 0.65 s。空间手段：`ElementState` 端子电流改内联定长（消除每点每器件堆分配）、plotting 表达式节点 32→24 B、电路稠密矩阵改扁平单分配；时间手段：默认 -O3、牛顿求解去行向量分配、`.dc` 原地扫描。
 - **SDK 只给接口、不给实现、不可链接**；ASM 翻译执行放在 GD32 固件（GD32/vm/），
   由 VM 在 `CALL func_id` 时解析 SDK 宿主函数（用户澄清）。
 - ODE 求解期间用 `PreserveDiffGuard` 保护 diff 节点，分离顶层求值与化简符号。
