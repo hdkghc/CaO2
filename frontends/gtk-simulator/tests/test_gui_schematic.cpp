@@ -92,6 +92,7 @@ static bool expectedGate(GateKind kind, bool a, bool b) {
     case GateKind::Nor: return !(a || b);
     case GateKind::Xor: return a != b;
     case GateKind::Xnor: return a == b;
+    default: break;  // sequential ICs are not combinational
     }
     return false;
 }
