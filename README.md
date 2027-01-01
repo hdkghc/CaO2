@@ -26,7 +26,16 @@ CaO2 (Calcium Dioxide) 是双核异构架构的高性能图形计算器：把**�
 | [frontends/gtk-simulator/](frontends/gtk-simulator/README.md) | GTK 图形化模拟器 |
 | [frontends/firmware/](frontends/firmware/) | 双核烧录固件 + 交互式烧录 |
 
-## 三个编译方向
+## 快速构建
+
+```bash
+./build.sh                 # 交互菜单：配置/构建/连续测试/全新目录构建/运行 CLI 与 GUI
+./build.sh all             # 构建 + 5 轮 ctest
+./build.sh fresh           # 全新目录构建 + 5 轮 ctest
+./build.sh --help          # 全部子命令与环境变量
+```
+
+也可直接使用 CMake：
 
 ```bash
 mkdir build && cd build

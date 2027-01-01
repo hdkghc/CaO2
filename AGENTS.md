@@ -91,6 +91,7 @@ CaO2/
 ## 5. 构建与测试（3 个方向）
 
 ```bash
+./build.sh                 # 交互菜单；./build.sh all = 构建 + 5 轮测试；fresh = 全新目录
 mkdir build && cd build
 cmake ..                                   # 默认：计算核心 + 27 主机测试（GTK 开启后 29）
 cmake --build . -j1 && ctest --output-on-failure
