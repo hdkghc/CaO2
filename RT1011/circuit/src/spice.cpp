@@ -96,6 +96,13 @@ bool parseNumber(const std::string& token, double& out) {
 
 } // namespace
 
+bool parseSpiceNumber(const std::string& token, double& out) {
+    double v = 0.0;
+    if (!parseNumber(token, v) || !std::isfinite(v)) return false;
+    out = v;
+    return true;
+}
+
 int Netlist::findNode(const std::string& name) const {
     const std::string key = toLower(name);
     for (std::size_t i = 0; i < nodes.size(); ++i)
@@ -613,6 +620,28 @@ Netlist parseNetlist(const std::string& text) {
     return net;
 }
 
+bool transientPlan(const Netlist& netlist, int& steps, double& dt, std::string& error) {
+    error.clear();
+    if (!netlist.hasTran) {
+        error = "netlist has no .tran directive";
+        return false;
+    }
+    if (!(netlist.tranStep > 0.0) || !(netlist.tranStop > 0.0) || !std::isfinite(netlist.tranStep) ||
+        !std::isfinite(netlist.tranStop)) {
+        error = "invalid .tran limits";
+        return false;
+    }
+    long n = static_cast<long>(std::llround(netlist.tranStop / netlist.tranStep));
+    if (n < 1) n = 1;
+    if (n > 200000) {
+        error = "transient analysis would need too many steps";
+        return false;
+    }
+    steps = static_cast<int>(n);
+    dt = netlist.tranStop / static_cast<double>(n);
+    return true;
+}
+
 SpiceResult runNetlist(const Netlist& netlist) {
     SpiceResult res;
     if (!netlist.ok) {
@@ -750,14 +779,10 @@ SpiceResult runNetlist(const Netlist& netlist) {
 
     // ---- .tran ----
     if (netlist.hasTran) {
-        long steps = static_cast<long>(std::llround(netlist.tranStop / netlist.tranStep));
-        if (steps < 1) steps = 1;
-        if (steps > 200000) {
-            res.error = "transient analysis would need too many steps";
-            return res;
-        }
-        const double dt = netlist.tranStop / static_cast<double>(steps);
-        TransientResult tr = transientSolve(elems, nodeCount, dt, static_cast<int>(steps),
+        int steps = 0;
+        double dt = 0.0;
+        if (!transientPlan(netlist, steps, dt, res.error)) return res;
+        TransientResult tr = transientSolve(elems, nodeCount, dt, steps,
                                             IntegrationMethod::Trapezoidal);
         if (!tr.ok) {
             res.error = "transient analysis failed";

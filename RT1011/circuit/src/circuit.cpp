@@ -21,8 +21,12 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
+#include <cstdio>
 #include <utility>
 #include <vector>
+
+static bool gCao2SwDebug = std::getenv("CAO2_NEWTON_DEBUG") != nullptr;
 
 namespace cao2 {
 namespace circuit {
@@ -582,7 +586,8 @@ bool solveRealSystem(const std::vector<Element>& elements, int nodeCount, bool d
                      const std::vector<DeviceState>& devStates,
                      const std::vector<char>& swClosed, const TransientCtx* tr,
                      std::vector<double>& outNodeV, std::vector<double>& outX,
-                     std::vector<int>& outBranchIdx) {
+                     std::vector<int>& outBranchIdx, bool smoothSw = false,
+                     bool gminDiag = false) {
     const int branchCount = countBranches(elements, dcMode);
     const int size = nodeCount + branchCount;
     DenseMatrix<double> A(size);
@@ -660,9 +665,28 @@ bool solveRealSystem(const std::vector<Element>& elements, int nodeCount, bool d
             break;
         }
         case ElementType::Switch: {
-            const bool closed = swClosed[i] != 0;
-            const double g = closed ? 1.0 / e.switchRon : 1.0 / e.switchRoff;
-            stampConductance(A, e.nodeA, e.nodeB, g);
+            if (smoothSw) {
+                // Smooth (soft) switch: conductance varies continuously with
+                // the control voltage so the very first solve of a bistable
+                // switch network (sequential-IC latch loops) has a well
+                // defined trajectory instead of locking onto an arbitrary
+                // oscillation phase.  The logistic transition width (~1 V)
+                // keeps clean 0/5 V controls essentially fully on/off.
+                const double vc = nodeVoltage(nodeGuess, e.ctrlA) - nodeVoltage(nodeGuess, e.ctrlB);
+                // gentle slope: a steep logistic makes the fixed-point
+                // iteration cycle between the two logic wells; ~2 V width
+                // converges while clean 0/5 V controls still saturate
+                const double t = 1.0 / (1.0 + std::exp(-(vc - e.switchVth)));
+                const double g = 1.0 / e.switchRoff + t * (1.0 / e.switchRon - 1.0 / e.switchRoff);
+                if (gCao2SwDebug)
+                    std::fprintf(stderr, "[smooth %zu vc=%.3g vth=%.3g g=%.3g]\n", i, vc,
+                                 e.switchVth, g);
+                stampConductance(A, e.nodeA, e.nodeB, g);
+            } else {
+                const bool closed = swClosed[i] != 0;
+                const double g = closed ? 1.0 / e.switchRon : 1.0 / e.switchRoff;
+                stampConductance(A, e.nodeA, e.nodeB, g);
+            }
             break;
         }
         case ElementType::Diode:
@@ -688,6 +712,31 @@ bool solveRealSystem(const std::vector<Element>& elements, int nodeCount, bool d
         }
     }
 
+    // GMIN: a small conductance from every node to ground (SPICE-style).
+    // Keeps nodes that are only referenced through cutoff transistors or
+    // switch roff well-conditioned; without it the LU solve amplifies
+    // round-off noise by ~1/kGmin on such nodes and the Newton iteration
+    // diverges or converges to false mid-rail states.  Only applied when
+    // nonlinear devices or switches are present: purely resistive networks
+    // are well-conditioned and must keep their exact analytic solution.
+    if (gminDiag)
+        for (int n = 1; n <= nodeCount; ++n)
+            A[static_cast<std::size_t>(n - 1)][static_cast<std::size_t>(n - 1)] += kGmin;
+
+    if (gCao2SwDebug) {
+        double minDiag = 1e30;
+        int minIdx = -1;
+        for (int n = 1; n <= nodeCount; ++n) {
+            const double d = std::fabs(A[static_cast<std::size_t>(n - 1)]
+                                       [static_cast<std::size_t>(n - 1)]);
+            if (d < minDiag) {
+                minDiag = d;
+                minIdx = n;
+            }
+        }
+        std::fprintf(stderr, "[sys] minDiag=%.3g node=%d rhs3=%.3g\n", minDiag, minIdx,
+                     rhs[2]);
+    }
     std::vector<double> x;
     if (!solveDense(A, rhs, x)) return false;
 
@@ -708,10 +757,27 @@ struct RealSolveResult {
     std::vector<char> swClosed;      // final switch states
 };
 
+// SPICE-style pn-junction voltage limiting (DEVlim): damps forward-bias
+// jumps of exponential junctions.  Applied only to diode/BJT junction
+// voltages; MOS devices use plain Newton-Raphson (their polynomial model is
+// well behaved and limiting the linearisation point would desynchronise it
+// from the iterate).
+double pnjlim(double vnew, double vold, double vt, double vcrit) {
+    if (vnew > vcrit && std::fabs(vnew - vold) > vt + vt) {
+        if (vold > 0.0) {
+            const double arg = (vnew - vold) / vt;
+            vnew = vold + vt * (2.0 + std::log(arg > 1.0 ? arg : 1.0));
+        } else {
+            vnew = vcrit;
+        }
+    }
+    return vnew;
+}
+
 RealSolveResult solveRealNewton(const std::vector<Element>& elements, int nodeCount, bool dcMode,
                                 const TransientCtx* tr,
                                 const std::vector<double>& initialGuess,
-                                const std::vector<char>& initialSw) {
+                                const std::vector<char>& initialSw, bool smoothSw = false) {
     RealSolveResult r;
     bool hasNl = false;
     bool hasSw = false;
@@ -733,7 +799,7 @@ RealSolveResult solveRealNewton(const std::vector<Element>& elements, int nodeCo
             std::vector<double> nodeV, x;
             std::vector<int> bi;
             if (solveRealSystem(elements, nodeCount, dcMode, guess, devStates, sw, tr, nodeV, x,
-                                bi)) {
+                                bi, false, false)) {
                 r.ok = true;
                 r.nodeV = std::move(nodeV);
                 r.x = std::move(x);
@@ -751,35 +817,134 @@ RealSolveResult solveRealNewton(const std::vector<Element>& elements, int nodeCo
             devStates[i] = deviceStateFromNodes(elements[i], guess);
     }
 
-    const int maxIter = 300;
-    for (int iter = 0; iter < maxIter; ++iter) {
+    int maxIter = 300;
+    // Bistable circuits (cross-coupled latches built from switch-based gate
+    // chips) have no single-valued DC state: the switch-state iteration can
+    // oscillate forever between the two wells.  If switches are still
+    // toggling after kSwFreezeIter iterations, freeze their states and let
+    // the remaining Newton loop converge to the nearest consistent solution.
+    const int kSwFreezeIter = 48;
+    bool swFrozen = false;
+    int itersUsed = 0;
+    double lastMaxDiff = 0.0;
+    bool lastSwChanged = false;
+    bool everDamped = false;
+    // damped steps (see below) make slow but steady progress at >=5% of the
+    // raw update per iteration; give them 4x the budget before declaring
+    // failure, otherwise stiff exponential transitions (BJT gate chains fed
+    // by an instantly-changed input source) run out of iterations mid-crawl
+    const int maxIterDamped = 4 * maxIter;
+    for (int iter = 0; iter < maxIter;) {
+        itersUsed = iter + 1;
+        // Standard Newton-Raphson: linearise every nonlinear device AT the
+        // current iterate.  Linearising from a lagging, separately limited
+        // device-state vector instead makes the linear system inconsistent
+        // with the iterate (gm * (vlin - v) residual terms reach ampere
+        // scale), which ill-conditioned rows then amplify to hundreds of
+        // volts and the iteration diverges or locks onto false mid-rail
+        // states.  Exponential junctions (diodes, BJT) are the one
+        // exception: their implied junction voltages get SPICE pnjlim
+        // damping relative to the previous iterate, which tames the
+        // exponential without desynchronising the polynomial MOS devices.
+        for (std::size_t i = 0; i < nElem; ++i) {
+            if (!isNonlinear(elements[i].type)) continue;
+            const Element& e = elements[i];
+            DeviceState nst = deviceStateFromNodes(e, guess);
+            if (e.type == ElementType::Diode) {
+                const double vt = kThermalVoltage * e.diodeN;
+                const double vcrit = vt * std::log(vt / (std::sqrt(2.0) * e.diodeIs));
+                nst.v0 = pnjlim(nst.v0, devStates[i].v0, vt, vcrit);
+            } else if (e.type == ElementType::Bjt) {
+                const double vcrit =
+                    kThermalVoltage * std::log(kThermalVoltage / (std::sqrt(2.0) * e.bjtIs));
+                nst.v0 = pnjlim(nst.v0, devStates[i].v0, kThermalVoltage, vcrit);
+                nst.v1 = pnjlim(nst.v1, devStates[i].v1, kThermalVoltage, vcrit);
+            }
+            devStates[i] = nst;
+        }
         std::vector<double> newV, x;
         std::vector<int> bi;
-        if (!solveRealSystem(elements, nodeCount, dcMode, guess, devStates, sw, tr, newV, x, bi))
+        if (!solveRealSystem(elements, nodeCount, dcMode, guess, devStates, sw, tr, newV, x, bi,
+                             smoothSw, hasNl || hasSw)) {
+            if (gCao2SwDebug) std::fprintf(stderr, "[solveRealSystem fail]\n");
             return r;
+        }
+
+        // Reject ill-conditioned linear solves: nodes whose only reference is
+        // a cutoff transistor's gmin floor can produce nonsense voltages that
+        // derail the iteration (they may even "converge" to a false mid-rail
+        // state).  First damp the step: if the raw update pushes any node
+        // beyond the excursion bound, scale the whole step back so the worst
+        // node lands on the bound.  This keeps the Newton direction intact
+        // (global-convergence behaviour) while taming exponential blowups;
+        // only an iterate that is still out of bounds after damping is
+        // treated as a failed solve so the caller's source/GMIN-stepping
+        // fallbacks take over.
+        {
+            const double kVoltBound = 25.0;
+            double scale = 1.0;
+            for (int n = 1; n <= nodeCount; ++n) {
+                const double v = newV[static_cast<std::size_t>(n)];
+                const double g = guess[static_cast<std::size_t>(n)];
+                if (std::fabs(v) <= kVoltBound) continue;
+                const double span = std::fabs(v - g);
+                if (span > 1e-12)
+                    scale = std::min(scale, std::max(0.05, 1.0 - (std::fabs(v) - kVoltBound) / span));
+            }
+            if (scale < 1.0) {
+                everDamped = true;
+                for (int n = 1; n <= nodeCount; ++n) {
+                    const double g = guess[static_cast<std::size_t>(n)];
+                    newV[static_cast<std::size_t>(n)] =
+                        g + scale * (newV[static_cast<std::size_t>(n)] - g);
+                }
+                if (gCao2SwDebug)
+                    std::fprintf(stderr, "[step damp x=%.3g]\n", scale);
+            }
+        }
+        for (int n = 1; n <= nodeCount; ++n) {
+            if (!(std::fabs(newV[static_cast<std::size_t>(n)]) < 1000.0)) {
+                if (gCao2SwDebug) std::fprintf(stderr, "[bound reject node=%d V=%.3g]\n", n,
+                                               newV[static_cast<std::size_t>(n)]);
+                return r;
+            }
+        }
 
         bool swChanged = false;
-        for (std::size_t i = 0; i < nElem; ++i) {
-            if (elements[i].type != ElementType::Switch) continue;
-            const Element& e = elements[i];
-            const double vc = nodeVoltage(newV, e.ctrlA) - nodeVoltage(newV, e.ctrlB);
-            char closed;
-            if (e.switchHys > 0.0) {
-                closed = sw[i] ? (vc > e.switchVth - e.switchHys) : (vc > e.switchVth + e.switchHys);
-            } else {
-                closed = (vc > e.switchVth);
+        if (!smoothSw && !swFrozen) {
+            for (std::size_t i = 0; i < nElem; ++i) {
+                if (elements[i].type != ElementType::Switch) continue;
+                const Element& e = elements[i];
+                const double vc = nodeVoltage(newV, e.ctrlA) - nodeVoltage(newV, e.ctrlB);
+                char closed;
+                if (e.switchHys > 0.0) {
+                    closed =
+                        sw[i] ? (vc > e.switchVth - e.switchHys) : (vc > e.switchVth + e.switchHys);
+                } else {
+                    closed = (vc > e.switchVth);
+                }
+                if (gCao2SwDebug && iter < 2)
+                    std::fprintf(stderr, "[sw %zu vc=%.3g vth=%.3g hys=%.3g cur=%d new=%d]\n", i,
+                                 vc, e.switchVth, e.switchHys, (int)sw[i], (int)closed);
+                if (closed != sw[i]) {
+                    sw[i] = closed;
+                    swChanged = true;
+                }
             }
-            if (closed != sw[i]) {
-                sw[i] = closed;
-                swChanged = true;
-            }
+            if (swChanged && iter >= kSwFreezeIter) swFrozen = true;
         }
 
         double maxDiff = 0.0;
         double maxV = 0.0;
         for (int n = 1; n <= nodeCount; ++n)
             maxV = std::max(maxV, std::fabs(newV[static_cast<std::size_t>(n)]));
-        if (hasNl) {
+        if (smoothSw) {
+            // smooth switches are voltage-dependent conductances, so measure
+            // plain node-voltage movement between iterations
+            for (int n = 1; n <= nodeCount; ++n)
+                maxDiff = std::max(maxDiff, std::fabs(newV[static_cast<std::size_t>(n)] -
+                                                      guess[static_cast<std::size_t>(n)]));
+        } else if (hasNl) {
             for (std::size_t i = 0; i < nElem; ++i) {
                 if (!isNonlinear(elements[i].type)) continue;
                 const DeviceState nst = deviceStateFromNodes(elements[i], newV);
@@ -789,7 +954,18 @@ RealSolveResult solveRealNewton(const std::vector<Element>& elements, int nodeCo
             }
         }
         const double tol = 1e-9 * (1.0 + maxV);
-        if (!swChanged && (!hasNl || maxDiff <= tol)) {
+        lastMaxDiff = maxDiff;
+        lastSwChanged = swChanged;
+        if (gCao2SwDebug) {
+            int argN = 1;
+            for (int n = 1; n <= nodeCount; ++n)
+                if (std::fabs(newV[static_cast<std::size_t>(n)]) >
+                    std::fabs(newV[static_cast<std::size_t>(argN)]))
+                    argN = n;
+            std::fprintf(stderr, "[it %d] maxDiff=%.3g maxV=%.3g node=%d V=%.3g\n", iter, maxDiff,
+                         maxV, argN, newV[static_cast<std::size_t>(argN)]);
+        }
+        if (!swChanged && (smoothSw ? maxDiff <= tol : (!hasNl || maxDiff <= tol))) {
             r.ok = true;
             r.nodeV = std::move(newV);
             r.x = std::move(x);
@@ -798,23 +974,104 @@ RealSolveResult solveRealNewton(const std::vector<Element>& elements, int nodeCo
             return r;
         }
 
-        // Limited state update (SPICE-style junction voltage limiting).
-        for (std::size_t i = 0; i < nElem; ++i) {
-            if (!isNonlinear(elements[i].type)) continue;
-            const DeviceState nst = deviceStateFromNodes(elements[i], newV);
-            auto limitDelta = [](double delta) {
-                if (delta > 0.5) return 0.5;
-                if (delta < -0.5) return -0.5;
-                return delta;
-            };
-            devStates[i].v0 += limitDelta(nst.v0 - devStates[i].v0);
-            if (elements[i].type != ElementType::Diode)
-                devStates[i].v1 += limitDelta(nst.v1 - devStates[i].v1);
-        }
         for (int n = 1; n <= nodeCount; ++n)
             guess[static_cast<std::size_t>(n)] = newV[static_cast<std::size_t>(n)];
+        ++iter;
+        if (everDamped && iter == maxIter) maxIter = maxIterDamped;  // extend once
     }
+    if (gCao2SwDebug)
+        std::fprintf(stderr, "[newton fail] iters=%d swFrozen=%d hasNl=%d lastSwChanged=%d lastMaxDiff=%.3g\n",
+                     itersUsed, swFrozen ? 1 : 0, hasNl ? 1 : 0, lastSwChanged ? 1 : 0,
+                     lastMaxDiff);
     return r;
+}
+
+// Source-stepping fallback for bistable circuits (latches / flip-flops built
+// from gate-chip subcircuits): their DC state is not uniquely defined, so a
+// cold Newton solve can diverge or oscillate.  Ramp all independent sources
+// from ~0 to full value, warm-starting each stage; the circuit settles into
+// one of its stable states along the way.  Only used when the direct solve
+// fails, so well-behaved circuits are unaffected.
+RealSolveResult sourceSteppedSolve(const std::vector<Element>& elements, int nodeCount, bool dcMode,
+                                   const TransientCtx* tr, const std::vector<double>& guess,
+                                   const std::vector<char>& initialSw) {
+    static const double kFactors[] = {0.05, 0.1, 0.2, 0.3, 0.45, 0.6, 0.75, 0.9, 1.0};
+    const std::size_t nElem = elements.size();
+    std::vector<Element> scaled = elements;
+    std::vector<double> base(static_cast<std::size_t>(nElem));
+    for (std::size_t i = 0; i < nElem; ++i) base[i] = scaled[i].value;
+    std::vector<double> g = guess;
+    if (static_cast<int>(g.size()) != nodeCount + 1) g.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    g[0] = 0.0;
+    std::vector<char> sw = initialSw;
+    if (sw.size() != nElem) sw.assign(nElem, 0);
+    RealSolveResult last;
+    for (double f : kFactors) {
+        for (std::size_t i = 0; i < nElem; ++i) {
+            if (scaled[i].type == ElementType::VoltageSource ||
+                scaled[i].type == ElementType::CurrentSource)
+                scaled[i].value = base[i] * f;
+        }
+        RealSolveResult step = solveRealNewton(scaled, nodeCount, dcMode, tr, g, sw);
+        if (gCao2SwDebug)
+            std::fprintf(stderr, "[srcstep f=%.2g ok=%d]\n", f, step.ok ? 1 : 0);
+        if (!step.ok) return RealSolveResult{};
+        g = step.nodeV;
+        sw = step.swClosed;
+        last = std::move(step);
+    }
+    return last;
+}
+
+// GMIN-stepping fallback: parallel a large conductance from every node to
+// ground to kill the loop gain of cross-coupled latches, then reduce it.
+// Finishes with a clean solve warm-started from the last stepped solution so
+// the returned result has no artificial elements in it (unless that final
+// solve fails, in which case the last stepped result is used as-is).
+RealSolveResult gminSteppedSolve(const std::vector<Element>& elements, int nodeCount, bool dcMode,
+                                 const TransientCtx* tr, const std::vector<double>& guess,
+                                 const std::vector<char>& initialSw, bool smoothSw = false) {
+    // half-decade ladder: cross-coupled latch pairs snap between stages, and a
+    // warm-started Newton only follows if the loop gain changes gradually
+    static const double kGmins[] = {1e-2, 3e-3, 1e-3, 3e-4, 1e-4, 3e-5, 1e-5,
+                                    3e-6, 1e-6, 3e-7, 1e-7, 3e-8, 1e-8};
+    std::vector<double> g = guess;
+    if (static_cast<int>(g.size()) != nodeCount + 1)
+        g.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    g[0] = 0.0;
+    std::vector<char> sw = initialSw;
+    if (sw.size() != elements.size()) sw.assign(elements.size(), 0);
+    RealSolveResult last;
+    for (double gm : kGmins) {
+        std::vector<Element> withG = elements;
+        withG.reserve(elements.size() + static_cast<std::size_t>(nodeCount));
+        for (int n = 1; n <= nodeCount; ++n) {
+            Element shunt;
+            shunt.type = ElementType::Resistor;
+            shunt.nodeA = n;
+            shunt.nodeB = 0;
+            shunt.value = 1.0 / gm;
+            withG.push_back(shunt);
+        }
+        // one retry at the same level: a failed stage often converges when
+        // restarted from the (bad but finite) point it bailed out at
+        RealSolveResult step = solveRealNewton(withG, nodeCount, dcMode, tr, g, sw, smoothSw);
+        if (!step.ok) {
+            if (gCao2SwDebug)
+                std::fprintf(stderr, "[gminstep gm=%.0e retry]\n", gm);
+            step = solveRealNewton(withG, nodeCount, dcMode, tr, g, sw, smoothSw);
+        }
+        if (gCao2SwDebug)
+            std::fprintf(stderr, "[gminstep gm=%.0e ok=%d]\n", gm, step.ok ? 1 : 0);
+        if (!step.ok) return RealSolveResult{};
+        g = step.nodeV;
+        sw = step.swClosed;
+        last = std::move(step);
+    }
+    RealSolveResult clean = solveRealNewton(elements, nodeCount, dcMode, tr, g, sw, smoothSw);
+    if (gCao2SwDebug)
+        std::fprintf(stderr, "[gmin clean ok=%d]\n", clean.ok ? 1 : 0);
+    return clean.ok ? clean : last;
 }
 
 // ---------------------------------------------------------------------------
@@ -923,7 +1180,7 @@ std::complex<double> phasor(double mag, double phaseDeg) {
 
 } // namespace
 
-const char* version() { return "circuit-0.4"; }
+const char* version() { return "circuit-0.5"; }
 
 // ============================================================================
 // Basic analog helpers
@@ -1573,25 +1830,177 @@ std::vector<std::complex<double>> acSolve(const std::vector<Element>& elements, 
 }
 
 // ============================================================================
-// Transient analysis (companion models, fixed step)
+// Transient analysis: incremental session + batch wrapper (companion models)
 // ============================================================================
+
+TransientSession::TransientSession(const std::vector<Element>& elements, int nodeCount, double dt,
+                                   IntegrationMethod method) {
+    configure(elements, nodeCount, dt, method);
+}
+
+bool TransientSession::configure(const std::vector<Element>& elements, int nodeCount, double dt,
+                                 IntegrationMethod method) {
+    elements_.clear();
+    sV_.clear();
+    sI_.clear();
+    sw_.clear();
+    prevV_.clear();
+    nodeVoltages_.clear();
+    states_.clear();
+    nodeCount_ = nodeCount;
+    dt_ = dt;
+    method_ = method;
+    step_ = 0;
+    valid_ = false;
+    if (!(dt > 0.0) || !std::isfinite(dt)) return false;
+    if (!validateElements(elements, nodeCount)) return false;
+
+    elements_ = elements;
+    const std::size_t nElem = elements_.size();
+    sV_.assign(nElem, 0.0);
+    sI_.assign(nElem, 0.0);
+    sw_.assign(nElem, 0);
+    prevV_.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    nodeVoltages_.assign(static_cast<std::size_t>(nodeCount) + 1, 0.0);
+    states_.assign(nElem, ElementState{});
+    valid_ = true;
+    return true;
+}
+
+double TransientSession::time() const { return static_cast<double>(step_) * dt_; }
+
+bool TransientSession::advance() {
+    if (!valid_) return false;
+    const bool trap = (method_ == IntegrationMethod::Trapezoidal);
+
+    TransientCtx tc;
+    tc.dt = dt_;
+    tc.t = static_cast<double>(step_ + 1) * dt_;
+    tc.trap = trap;
+    tc.sV = &sV_;
+    tc.sI = &sI_;
+
+    if (gCao2SwDebug) std::fprintf(stderr, "[step %d]\n", step_ + 1);
+    RealSolveResult sr;
+    bool smoothPowerUp = false;
+    if (step_ == 0) {
+        // Power-up trajectory: solve the first step with smoothly varying
+        // switch conductances (plus GMIN stepping to kill the loop gain of
+        // bistable latch loops) so sequential ICs settle continuously into
+        // the bias-selected well.  A cold discrete solve would instead lock
+        // onto an arbitrary oscillation phase of the switch-state fixed-point
+        // iteration and freeze a contradictory configuration (0 V / 0 V
+        // latch outputs).
+        smoothPowerUp = true;
+        sr = solveRealNewton(elements_, nodeCount_, false, &tc, prevV_, sw_, true);
+        if (!sr.ok) sr = gminSteppedSolve(elements_, nodeCount_, false, &tc, prevV_, sw_, true);
+        if (!sr.ok) smoothPowerUp = false;  // fall through to the discrete chain
+    }
+    if (!smoothPowerUp) {
+        sr = solveRealNewton(elements_, nodeCount_, false, &tc, prevV_, sw_);
+        if (!sr.ok) {
+            // bistable gate-chip latches may have no well-defined cold state:
+            // retry with source stepping and then GMIN stepping before giving up
+            sr = sourceSteppedSolve(elements_, nodeCount_, false, &tc, prevV_, sw_);
+            if (!sr.ok) sr = gminSteppedSolve(elements_, nodeCount_, false, &tc, prevV_, sw_);
+        }
+    }
+    if (!sr.ok) return false;
+    if (smoothPowerUp) {
+        // Discretise the switch states for the following steps but KEEP the
+        // smooth solution's voltages for this step: re-solving discretely
+        // here would let the bistable latch loops oscillate/freeze again and
+        // destroy the well the smooth solve selected.  From step 2 on the
+        // discrete solver warm-starts from these consistent states.
+        std::vector<char> dsw = sw_;
+        if (static_cast<int>(dsw.size()) != static_cast<int>(elements_.size()))
+            dsw.assign(elements_.size(), 0);
+        for (std::size_t i = 0; i < elements_.size(); ++i) {
+            if (elements_[i].type != ElementType::Switch) continue;
+            const Element& e = elements_[i];
+            const double vc = nodeVoltage(sr.nodeV, e.ctrlA) - nodeVoltage(sr.nodeV, e.ctrlB);
+            const double band = e.switchHys > 0.0 ? e.switchHys : 0.0;
+            dsw[i] = (vc > e.switchVth + band) ? 1 : ((vc < e.switchVth - band) ? 0 : dsw[i]);
+        }
+        sr.swClosed = std::move(dsw);
+    }
+    sw_ = sr.swClosed;
+
+    // advance reactive element states using the pre-update companion history
+    const std::size_t nElem = elements_.size();
+    for (std::size_t i = 0; i < nElem; ++i) {
+        const Element& e = elements_[i];
+        if (e.type != ElementType::Capacitor && e.type != ElementType::Inductor) continue;
+        const double vNew =
+            nodeVoltage(sr.nodeV, e.nodeA) - nodeVoltage(sr.nodeV, e.nodeB);
+        if (e.type == ElementType::Capacitor) {
+            const double geq = trap ? 2.0 * e.value / dt_ : e.value / dt_;
+            const double iNew = trap ? (geq * (vNew - sV_[i]) - sI_[i]) : (geq * (vNew - sV_[i]));
+            sV_[i] = vNew;
+            sI_[i] = iNew;
+        } else {
+            const double geq = trap ? dt_ / (2.0 * e.value) : dt_ / e.value;
+            const double iNew = trap ? (sI_[i] + geq * (vNew + sV_[i])) : (sI_[i] + geq * vNew);
+            sV_[i] = vNew;
+            sI_[i] = iNew;
+        }
+    }
+
+    states_ = buildAllElementStates(elements_, sr.nodeV, sr.x, sr.branchIdx, sw_, &sI_);
+    prevV_ = std::move(sr.nodeV);
+    nodeVoltages_ = prevV_;
+    ++step_;
+    return true;
+}
+
+bool TransientSession::setElementValue(int index, double value) {
+    if (!valid_ || index < 0 || static_cast<std::size_t>(index) >= elements_.size()) return false;
+    const std::size_t i = static_cast<std::size_t>(index);
+    const Element saved = elements_[i];
+    elements_[i].value = value;
+    if (!validateElements(elements_, nodeCount_)) {
+        elements_[i] = saved;
+        return false;
+    }
+    return true;
+}
+
+bool TransientSession::setElement(int index, const Element& e) {
+    if (!valid_ || index < 0 || static_cast<std::size_t>(index) >= elements_.size()) return false;
+    const std::size_t i = static_cast<std::size_t>(index);
+    const Element saved = elements_[i];
+    elements_[i] = e;
+    if (!validateElements(elements_, nodeCount_)) {
+        elements_[i] = saved;
+        return false;
+    }
+    if (e.type != saved.type) {
+        sV_[i] = 0.0;
+        sI_[i] = 0.0;
+        sw_[i] = 0;
+    }
+    return true;
+}
+
+void TransientSession::reset() {
+    if (!valid_) return;
+    std::fill(sV_.begin(), sV_.end(), 0.0);
+    std::fill(sI_.begin(), sI_.end(), 0.0);
+    std::fill(sw_.begin(), sw_.end(), 0);
+    std::fill(prevV_.begin(), prevV_.end(), 0.0);
+    std::fill(nodeVoltages_.begin(), nodeVoltages_.end(), 0.0);
+    std::fill(states_.begin(), states_.end(), ElementState{});
+    step_ = 0;
+}
 
 TransientResult transientSolve(const std::vector<Element>& elements, int nodeCount, double dt,
                                int steps, IntegrationMethod method) {
     TransientResult res;
     if (!(dt > 0.0) || !std::isfinite(dt) || steps < 1) return res;
-    if (!validateElements(elements, nodeCount)) return res;
+    TransientSession session(elements, nodeCount, dt, method);
+    if (!session.valid()) return res;
 
     const std::size_t nElem = elements.size();
-    const bool trap = (method == IntegrationMethod::Trapezoidal);
-
-    // Per-element companion state:
-    //   capacitor: sV = v(a)-v(b) at previous step, sI = current a->b
-    //   inductor : sV = v(a)-v(b) at previous step, sI = current a->b
-    std::vector<double> sV(nElem, 0.0);
-    std::vector<double> sI(nElem, 0.0);
-    std::vector<char> sw(nElem, 0);
-
     const std::size_t nTime = static_cast<std::size_t>(steps) + 1;
     res.time.resize(nTime);
     for (int k = 0; k <= steps; ++k) res.time[static_cast<std::size_t>(k)] = k * dt;
@@ -1600,53 +2009,17 @@ TransientResult transientSolve(const std::vector<Element>& elements, int nodeCou
     res.elementVoltages.assign(nElem, std::vector<double>(nTime, 0.0));
     res.elementCurrents.assign(nElem, std::vector<double>(nTime, 0.0));
 
-    std::vector<double> prevV(static_cast<std::size_t>(nodeCount) + 1, 0.0);
-
     for (int step = 1; step <= steps; ++step) {
-        TransientCtx tc;
-        tc.dt = dt;
-        tc.t = step * dt;
-        tc.trap = trap;
-        tc.sV = &sV;
-        tc.sI = &sI;
-
-        RealSolveResult sr = solveRealNewton(elements, nodeCount, false, &tc, prevV, sw);
-        if (!sr.ok) return TransientResult{};
-        sw = sr.swClosed;
-
+        if (!session.advance()) return TransientResult{};
+        const auto& nv = session.nodeVoltages();
         for (int n = 1; n <= nodeCount; ++n)
             res.nodeVoltages[static_cast<std::size_t>(n)][static_cast<std::size_t>(step)] =
-                sr.nodeV[static_cast<std::size_t>(n)];
-
-        // advance reactive element states
-        for (std::size_t i = 0; i < nElem; ++i) {
-            const Element& e = elements[i];
-            if (e.type != ElementType::Capacitor && e.type != ElementType::Inductor) continue;
-            const double va = nodeVoltage(sr.nodeV, e.nodeA);
-            const double vb = nodeVoltage(sr.nodeV, e.nodeB);
-            const double vNew = va - vb;
-            if (e.type == ElementType::Capacitor) {
-                const double geq = trap ? 2.0 * e.value / dt : e.value / dt;
-                const double iNew =
-                    trap ? (geq * (vNew - sV[i]) - sI[i]) : (geq * (vNew - sV[i]));
-                sV[i] = vNew;
-                sI[i] = iNew;
-            } else {
-                const double geq = trap ? dt / (2.0 * e.value) : dt / e.value;
-                const double iNew = trap ? (sI[i] + geq * (vNew + sV[i])) : (sI[i] + geq * vNew);
-                sV[i] = vNew;
-                sI[i] = iNew;
-            }
-        }
-
-        // record element states at this step
-        const std::vector<ElementState> states = buildAllElementStates(
-            elements, sr.nodeV, sr.x, sr.branchIdx, sw, &sI);
+                nv[static_cast<std::size_t>(n)];
+        const auto& states = session.elementStates();
         for (std::size_t i = 0; i < nElem && i < states.size(); ++i) {
             res.elementVoltages[i][static_cast<std::size_t>(step)] = states[i].voltage;
             res.elementCurrents[i][static_cast<std::size_t>(step)] = states[i].current;
         }
-        prevV = sr.nodeV;
     }
 
     res.ok = true;

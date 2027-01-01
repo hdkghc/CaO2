@@ -35,8 +35,8 @@ CaO2/
 │   ├── statistics/           统计（描述统计/分位数/回归/直方图/箱线图/相关矩阵/假设检验/置信区间，1 测试）
 │   ├── distribution/         概率分布（22 族 pdf/cdf/分位数/矩 + 统一分派 + 采样 + 参数估计，1 测试）
 │   ├── plotting/             绘图（表达式求值/采样/刻度/像素映射/数值微积分/求根/SVG，1 测试）
-│   ├── circuit/              电路模拟（MNA + SPICE 网表 + BJT/MOSFET/JFET/开关/运放 + PWL/EXP + CLI，4 测试）
-│   └── digital/              基础数字电路（门/算术/编码/计数器/触发器/QM/门级网表仿真，1 测试）
+│   ├── circuit/              电路模拟（MNA + SPICE 网表 + BJT/MOSFET/JFET/开关/运放 + PWL/EXP + 实时步进 TransientSession + CLI，5 测试）
+│   └── digital/              基础数字电路（门/算术/编码/计数器/触发器/QM/门级网表仿真 + 组件级三值逻辑仿真器 DigitalSim，1 测试）
 ├── GD32/                     控制核
 │   └── vm/                   ASM 指令集 + 栈式 VM（翻译执行，GD32 固件组件）
 ├── sdk/                      复杂程序 SDK：**仅接口契约，无实现、不可链接**
@@ -54,12 +54,12 @@ CaO2/
 |---|---|---|
 | hardware | 原理图层完成 | KiCad 10；PCB 布局与 EXMC 布线进行中 |
 | RT1011/cas | 可用，测试全过 | 19/19 套件 |
-| RT1011/circuit | 可用，测试全过 | 4/4 套件：公式 + MNA DC/AC/暂态/戴维南 + SPICE 网表（R/C/L/V/I/E/G/F/H/D/Q/M/J/S/O，`.op/.dc/.ac/.tran`）+ 全量 V/I/P 信息 + Linux 交互 CLI `cao2-circuit-cli` |
-| RT1011/digital | 可用，测试全过 | 1/1 套件：逻辑门/真值表、加法器、MUX/DEMUX/译码、锁存/触发器、QM 最小化 |
+| RT1011/circuit | 可用，测试全过 | 5/5 套件：公式 + MNA DC/AC/暂态/戴维南 + SPICE 网表（R/C/L/V/I/E/G/F/H/D/Q/M/J/S/O，`.op/.dc/.ac/.tran`）+ 全量 V/I/P 信息 + 实时增量步进 `TransientSession`（逐拍推进/运行中改元件/复位）+ Linux 交互 CLI `cao2-circuit-cli` |
+| RT1011/digital | 可用，测试全过 | 1/1 套件：逻辑门/真值表、加法器、MUX/DEMUX/译码、锁存/触发器、QM 最小化 + 组件级事件驱动仿真器 `DigitalSim`（三值逻辑、单位延迟门、开关/时钟源、上升沿 D 触发器、LED，tick/settle/定时） |
 | RT1011/statistics | 可用，测试全过 | 1/1 套件：均值/方差/分位数/IQR/偏度峰度、协方差/相关系数/Spearman、线性/多项式/指数/幂回归、直方图/频数表、滑动平均/秩/Z 分数 |
 | RT1011/distribution | 可用，测试全过 | 1/1 套件：正态/均匀/指数/二项/泊松/几何/负二项/超几何/伽马/卡方/t/F/对数正态/Logistic/Beta 的 pdf/pmf/cdf/分位数 + 固定种子采样 |
 | RT1011/plotting | 可用，测试全过 | 1/1 套件：自包含表达式编译器（隐式乘法/常用函数）、函数/参数/极坐标采样、NaN 断点、autoFit、nice 刻度、像素映射 |
-| GTK 模拟器 | 可运行 | 六页签：CAS / 绘图(Cairo+SVG导出) / 电路 SPICE / 统计 / 概率分布 / 数字逻辑；`--selftest` 无头自检 |
+| GTK 模拟器 | 可运行 | 八页签：CAS / 绘图(Cairo+SVG导出) / 电路 SPICE（批量网表 + 实时步进波形：播放/暂停/继续/单步/重置/倍速/通道切换/运行中调参 R·C·L·直流源并标记改动时刻） / 电路图（Falstad 风格交互式原理图编辑 + 实时动画：网格画布/元件库/画线/拖拽/旋转/删除/示例 RC·CMOS 门混合·BJT 门混合；门芯片与模拟元件同图：非/与/或/与非/或非/异或/同或门及 5 种时序 IC（SR 锁存器/D 锁存器/D 触发器/JK 触发器/T 触发器，矩形 IC 符号、时钟三角标记、Q̄ 上划线）可添加/拖拽/删除，每门可选理想门（Vdd/Vth/Ron/Roff）/CMOS 级（Vto/Kp，默认 kp=10m）/BJT 级（Rb/Rc/β）并选中调参，展开为开关/MOS/BJT 子电路与模拟器件混合瞬态求解；时序 IC 由对应模型的门子电路组合（SR 交叉耦合或非、D 锁存器=INV+4 NAND、D 触发器=主从 D 锁存器+47pF 存储电容、JK=D 逻辑+主从、T=JK(J=K=T)），1MΩ 偏置定义上电 Q=1；示例含 D 触发器混合，门按输出电平着色；导线按节点电压着色、节点电压标签、元件/门端子与导线橙色电流点；选中显示 V/I/P，运行中改值立即生效，循环播放） / 数字电路（KiCad Eeschema 风格：元件库放置影子 + R 旋转、点击起终点折线画线（T 形结点/交叉不连通）、拖拽/删除、点击开关切 0/1；三值逻辑事件驱动仿真（`DigitalSim`，1 红/0 蓝/悬空灰），晶体时钟/D 触发器/单位延迟、LED 点亮、底部时序图；运行/暂停/单拍/重置/速度/示例半加器与二分频） / 统计 / 概率分布 / 数字逻辑；`--selftest` 无头自检；`--capture PNG [--tab N] [--live-seconds S] [--demo N] [--step N] [--tune i:v] [--gate i:model] [--gate-param name=value] [--channel N] [--speed N]` 离屏截图（Wayland 实测通过，`--tab 3` 电路图、`--tab 4` 数字电路） |
 | 固件（RT1011/GD32） | 骨架 | 需各自 SDK + 启动代码；flash-tool 待实现 |
 | GD32/vm（栈式路径） | 已实现 | 自定义栈式 ASM，`1+2*3 → ASM → VM → 7` 已验证 |
 | GD32/vm（ARM 路径） | **规格已写，待团队实现** | `ARM_VM_SPEC.md`：g++→Thumb-2 asm→翻译执行 |
@@ -83,7 +83,7 @@ CaO2/
 5. **图用稠密矩阵存储**（`vector<vector<Rational>>`），不要用 AST 节点模拟图。
 6. **计算模块平台无关**：放 `RT1011/` 各子目录，GTK 与固件共用同一套代码。
 7. **池大小**：`CAS_POOL_SIZE` 编译期可配（默认 4096，固件 8192）；经 `ExptreePool::setBacking()` 路由 PSRAM。
-8. **测试门槛**：修改后必须顶层全新构建 + `ctest` 全过（当前 29/29：CAS 19 + circuit 4 + digital 1 + statistics 1 + distribution 1 + plotting 1 + GUI 后端 1 + GUI 自检 1），`test_memory` 池归零；不达标不提交。
+8. **测试门槛**：修改后必须顶层全新构建 + `ctest` 全过（当前 32/32：CAS 19 + circuit 5 + digital 1 + statistics 1 + distribution 1 + plotting 1 + GUI 后端 1 + GUI 电路图 1 + GUI 数字电路 1 + GUI 自检 1），`test_memory` 池归零；不达标不提交。
 9. **提交纪律**：`build*` 目录已被 .gitignore 忽略，不提交构建产物；
    `hardware/CaO2/` 下 `Flori-KiCad-Library/`、`devices/`、`fp-lib-table` 是既有未跟踪文件，与软件无关，勿动。
 10. **先读再改**：改模块前先读其头文件契约与现有测试。
@@ -93,7 +93,7 @@ CaO2/
 ```bash
 ./build.sh                 # 交互菜单；./build.sh all = 构建 + 5 轮测试；fresh = 全新目录
 mkdir build && cd build
-cmake ..                                   # 默认：计算核心 + 27 主机测试（GTK 开启后 29）
+cmake ..                                   # 默认：计算核心 + 28 主机测试（GTK 开启后 32）
 cmake --build . -j1 && ctest --output-on-failure
 
 # 方向 1：GTK 图形化模拟器

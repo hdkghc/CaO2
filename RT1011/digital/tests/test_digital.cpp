@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "cao2/digital/digital.hpp"
+#include "cao2/digital/simulator.hpp"
 
 using namespace cao2::digital;
 
@@ -402,6 +403,180 @@ int main() {
     CHECK(bad.gateCount() == 0);
     LogicCircuit emptyLc;
     CHECK(emptyLc.netCount() == 0 && emptyLc.settle());
+
+    // ---- DigitalSim: three-valued gates and validation ----
+    CHECK(isLogicGate(LogicDevice::And) && isLogicGate(LogicDevice::Not));
+    CHECK(!isLogicGate(LogicDevice::DFlipFlop) && !isLogicGate(LogicDevice::Led) &&
+          !isLogicGate(LogicDevice::Clock));
+    CHECK(evalLogicDevice(LogicDevice::And, {1, 1}) == 1);
+    CHECK(evalLogicDevice(LogicDevice::And, {1, -1}) == -1);
+    CHECK(evalLogicDevice(LogicDevice::And, {0, -1}) == 0);
+    CHECK(evalLogicDevice(LogicDevice::Or, {-1, 1}) == 1);
+    CHECK(evalLogicDevice(LogicDevice::Or, {-1, 0}) == -1);
+    CHECK(evalLogicDevice(LogicDevice::Nand, {1, 1}) == 0);
+    CHECK(evalLogicDevice(LogicDevice::Nand, {0, -1}) == 1);
+    CHECK(evalLogicDevice(LogicDevice::Nor, {0, -1}) == -1);
+    CHECK(evalLogicDevice(LogicDevice::Nor, {-1, 1}) == 0);
+    CHECK(evalLogicDevice(LogicDevice::Xor, {1, -1}) == -1);
+    CHECK(evalLogicDevice(LogicDevice::Xor, {1, 0, 1}) == 0);
+    CHECK(evalLogicDevice(LogicDevice::Xnor, {1, 1}) == 1);
+    CHECK(evalLogicDevice(LogicDevice::Not, {-1}) == -1);
+    CHECK(evalLogicDevice(LogicDevice::Not, {1}) == 0);
+
+    {
+        DigitalSim s(4);
+        LogicElementSpec sw;
+        sw.device = LogicDevice::Switch;
+        sw.outputs = {0};
+        sw.initial = 1;
+        CHECK(s.addElement(sw) == 0);
+        LogicElementSpec sw2;
+        sw2.device = LogicDevice::Switch;
+        sw2.outputs = {1};
+        sw2.initial = 0;
+        CHECK(s.addElement(sw2) == 1);
+        LogicElementSpec andG;
+        andG.device = LogicDevice::And;
+        andG.inputs = {0, 1};
+        andG.outputs = {2};
+        CHECK(s.addElement(andG) == 2);
+        LogicElementSpec xorG;
+        xorG.device = LogicDevice::Xor;
+        xorG.inputs = {0, 1};
+        xorG.outputs = {3};
+        CHECK(s.addElement(xorG) == 3);
+        LogicElementSpec led;
+        led.device = LogicDevice::Led;
+        led.inputs = {3};
+        CHECK(s.addElement(led) == 4);
+        CHECK(s.elementCount() == 5);
+        CHECK(s.element(2).device == LogicDevice::And);
+        // invalid element descriptions
+        LogicElementSpec bad = andG;
+        bad.inputs = {0, 9};
+        CHECK(s.addElement(bad) == -1);
+        bad = andG;
+        bad.outputs = {9};
+        CHECK(s.addElement(bad) == -1);
+        bad = andG;
+        bad.inputs = {0};
+        CHECK(s.addElement(bad) == -1);
+        bad = andG;
+        bad.delay = 0;
+        CHECK(s.addElement(bad) == -1);
+        bad = sw;
+        bad.initial = 2;
+        CHECK(s.addElement(bad) == -1);
+        bad = sw;
+        bad.outputs = {};
+        CHECK(s.addElement(bad) == -1);
+        LogicElementSpec badClk;
+        badClk.device = LogicDevice::Clock;
+        badClk.outputs = {0};
+        badClk.halfPeriod = 0;
+        CHECK(s.addElement(badClk) == -1);
+        LogicElementSpec badNot;
+        badNot.device = LogicDevice::Not;
+        badNot.inputs = {0, 1};
+        badNot.outputs = {2};
+        CHECK(s.addElement(badNot) == -1);
+        LogicElementSpec badFf;
+        badFf.device = LogicDevice::DFlipFlop;
+        badFf.inputs = {0, 1};
+        badFf.outputs = {2};
+        CHECK(s.addElement(badFf) == -1);
+        LogicElementSpec badLed;
+        badLed.device = LogicDevice::Led;
+        badLed.inputs = {0};
+        badLed.outputs = {1};
+        CHECK(s.addElement(badLed) == -1);
+
+        s.reset();
+        CHECK(s.time() == 0 && !s.hasPendingEvents());
+        CHECK(s.netValue(0) == 1 && s.netValue(1) == 0);
+        CHECK(s.netValue(2) == 0 && s.netValue(3) == 1);
+        CHECK(!s.setSource(0, 2) && !s.setSource(2, 1) && !s.setSource(99, 1));
+        CHECK(s.setSource(1, 1));
+        CHECK(s.settle());
+        CHECK(s.time() == 0);
+        CHECK(s.netValue(2) == 1 && s.netValue(3) == 0);
+        CHECK(s.setSource(0, 0) && s.settle());
+        CHECK(s.netValue(2) == 0 && s.netValue(3) == 1);
+        CHECK(!s.hasPendingEvents());
+    }
+
+    // ---- DigitalSim: gate delay, clock, D flip-flop, settle bound ----
+    {
+        DigitalSim s(4);
+        LogicElementSpec clk;
+        clk.device = LogicDevice::Clock;
+        clk.outputs = {0};
+        clk.halfPeriod = 2;
+        CHECK(s.addElement(clk) == 0);
+        LogicElementSpec ff;
+        ff.device = LogicDevice::DFlipFlop;
+        ff.inputs = {1, 0};  // D = net 1, CLK = net 0
+        ff.outputs = {2, 3};
+        CHECK(s.addElement(ff) == 1);
+        LogicElementSpec dSw;
+        dSw.device = LogicDevice::Switch;
+        dSw.outputs = {1};
+        dSw.initial = 0;
+        CHECK(s.addElement(dSw) == 2);
+        s.reset();
+        CHECK(s.netValue(0) == 0 && s.netValue(1) == 0);
+        CHECK(s.netValue(2) == 0 && s.netValue(3) == 1);
+        CHECK(s.setSource(2, 1) && s.settle());  // D=1, clock still low
+        CHECK(s.netValue(2) == 0 && s.netValue(3) == 1);
+        s.tick();
+        CHECK(s.time() == 1 && s.netValue(0) == 0 && s.netValue(2) == 0);
+        s.tick();  // t=2 rising edge, Q scheduled for t=3
+        CHECK(s.time() == 2 && s.netValue(0) == 1 && s.netValue(2) == 0);
+        s.tick();
+        CHECK(s.time() == 3 && s.netValue(2) == 1 && s.netValue(3) == 0);
+        CHECK(s.setSource(2, 0) && s.settle());
+        s.tick();  // t=4 falling edge
+        CHECK(s.netValue(0) == 0 && s.netValue(2) == 1);
+        s.tick();  // t=5
+        s.tick();  // t=6 rising edge with D=0
+        CHECK(s.netValue(0) == 1 && s.netValue(2) == 1);
+        s.tick();  // t=7
+        CHECK(s.netValue(2) == 0 && s.netValue(3) == 1);
+        CHECK(s.setSource(2, 1) && s.settle());
+        CHECK(s.setClockHalfPeriod(0, 1));
+        CHECK(!s.setClockHalfPeriod(1, 1));
+        CHECK(!s.setClockHalfPeriod(0, 0));
+        s.tick();  // t=8: half period 1 -> level 0
+        CHECK(s.netValue(0) == 0);
+        s.tick();  // t=9: rising edge with D=1, Q scheduled for t=10
+        CHECK(s.netValue(0) == 1 && s.netValue(2) == 0);
+        s.tick();  // t=10: clock low again, Q becomes 1
+        CHECK(s.netValue(0) == 0 && s.netValue(2) == 1);
+    }
+    {
+        DigitalSim s(4);
+        LogicElementSpec sw;
+        sw.device = LogicDevice::Switch;
+        sw.outputs = {0};
+        CHECK(s.addElement(sw) == 0);
+        for (int k = 1; k <= 3; ++k) {
+            LogicElementSpec n;
+            n.device = LogicDevice::Not;
+            n.inputs = {k - 1};
+            n.outputs = {k};
+            CHECK(s.addElement(n) == k);
+        }
+        s.reset();
+        CHECK(s.netValue(0) == 0 && s.netValue(1) == 1 && s.netValue(2) == 0 &&
+              s.netValue(3) == 1);
+        CHECK(s.setSource(0, 1));
+        CHECK(!s.settle(1));  // bound hit with events still pending
+        CHECK(s.hasPendingEvents());
+        CHECK(s.settle(100));
+        CHECK(!s.hasPendingEvents());
+        CHECK(s.netValue(1) == 0 && s.netValue(2) == 1 && s.netValue(3) == 0);
+        CHECK(s.time() == 0);
+    }
 
     if (g_fail == 0) {
         std::cout << "test_circuit_digital: all checks passed\n";

@@ -35,6 +35,7 @@
 - `dcAnalyze(elements, nodeCount)` → `DcAnalysis{ok, nodeVoltages, elements}`
 - `acAnalyze(elements, nodeCount, freq)` → `AcAnalysis{ok, nodeVoltages, elements}`；`acAnalyzeFromOp` 可指定 DC 工作点
 - `transientSolve(elements, nodeCount, dt, steps, method)` → `TransientResult{ok, time, nodeVoltages, elementVoltages, elementCurrents}`
+- `TransientSession` — 实时增量步进（见下）
 - 兼容简写：`dcSolve` / `acSolve` 仍返回节点电压向量
 - `thevenin(elements, nodeCount, outA, outB)` — 戴维南等效（独立源置零，保留受控源）
 
@@ -46,6 +47,17 @@ DC 与 AC 的每个器件都给出 `ElementState` / `AcElementState`：
 - `terminalCurrents`：各端子电流：BJT 为 `[Ic, Ib, Ie]`，MOSFET/JFET 为 `[Id, Ig, Is]`，两端器件为 `[IA, IB]`
 
 瞬态结果按时间步记录所有节点电压、器件电压与器件电流（`[element][time index]`）。
+
+**实时增量步进（`TransientSession`）**
+
+批量 `transientSolve` 之外，`TransientSession` 把暂态求解拆成逐拍推进，供交互式/实时使用（GTK 实时波形、固件侧动态电路模拟）：
+
+- `configure(elements, nodeCount, dt, method)` / 构造配置，`valid()`、`dt()`、`step()`、`time()`；`reset()` 回到 t=0 零状态（保留当前元件与配置）
+- `advance()` 推进一步：成功返回 true，`nodeVoltages()` / `elementStates()` 为当前步全部节点电压与器件 V/I/P/端子电流；电路奇异无解时返回 false 且**保持上一有效步**的状态
+- `setElementValue(index, value)` 运行中改 R/C/L/源值；`setElement(index, e)` 整体替换元件（换波形等）。非法索引/非法值（如 `R<=0`）被拒绝且不改状态；改变元件类型会清零该器件的伴随历史
+- 同步结果与 `transientSolve` 一致（相同元件、`dt`、积分方法、步号逐点相等）；`transientSolve` 本身即由该会话驱动
+- 后端封装 `cao2::gui::CircuitLive`（GTK 模拟器）在其上实现 `.tran` 通道轨迹记录、实时倍速推进与状态摘要；`CircuitLive::setElementValue` / `elementState` 支持按网表元件序号在运行中改值并读取最近一步 V/I/P（GTK 电路图页的点击调参即走此接口）
+- `spice::parseSpiceNumber(token, out)` 解析带工程后缀的单个数值（如 `4.7k`、`1u`、`2.2meg`，允许尾随单位字母；非法或非有限返回 false 且不修改 `out`），供界面输入框与网表共用
 
 非线性器件（二极管/BJT/MOSFET/JFET）统一用带限步的阻尼牛顿法求解；开关状态在迭代中根据控制电压翻转；AC 分析在工作点对非线性器件做小信号线性化。
 
@@ -105,11 +117,12 @@ ctest --test-dir build --output-on-failure
 - `tests/test_circuit_analog.cpp` — 公式、DC/AC/暂态 MNA、戴维南、受控源、二极管非线性与整流
 - `tests/test_circuit_spice.cpp` — 网表解析/后缀/续行/错误行号、`.op/.dc/.ac/.tran`、SIN/PULSE、E/G/F/H、`.model` 与二极管
 - `tests/test_circuit_devices.cpp` — 全量 V/I/P/端子电流信息、BJT/MOSFET/JFET/开关/运放、SPICE 新卡与模型校验
+- `tests/test_circuit_realtime.cpp` — 增量步进 `TransientSession`：与批量结果逐点一致（RC/RL/二极管整流，梯形与后向欧拉）、运行中改值/换元件、复位、奇异电路保持上一有效步
 - `test_circuit_cli` — 交互 CLI 冒烟测试（载入示例、op、导出 CSV）
 
 ## 状态
 
-- 阶段：模拟器件（线性 + 非线性 + 开关 + 运放）、SPICE 网表、完整 V/I/P 信息输出与交互 CLI 已实现（4 个测试，随顶层 ctest 运行）
+- 阶段：模拟器件（线性 + 非线性 + 开关 + 运放）、SPICE 网表、完整 V/I/P 信息输出、实时增量步进 `TransientSession` 与交互 CLI 已实现（5 个测试，随顶层 ctest 运行）
 - 版权：GPLv3，hdkghc
 
 ## 波形扩展（v0.5）

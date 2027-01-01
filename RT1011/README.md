@@ -40,7 +40,7 @@ mkdir build && cd build
 cmake .. && cmake --build . -j1 && ctest
 ```
 
-主机侧 29 个测试套件（CAS 19 + circuit 4 + digital 1 + statistics 1 + distribution 1 + plotting 1 + GUI 后端与自检 2，需 `-DCAO2_BUILD_GTK_SIM=ON`）覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
+主机侧 32 个测试套件（CAS 19 + circuit 5 + digital 1 + statistics 1 + distribution 1 + plotting 1 + GUI 后端 1 + GUI 电路图 1 + GUI 数字电路 1 + GUI 自检 1，需 `-DCAO2_BUILD_GTK_SIM=ON`）覆盖大整数、化简、微积分、方程、矩阵、图论、数论、
 极限、ODE、内存守护、SPICE 电路仿真、二极管非线性、基础数字电路、统计回归、概率分布与绘图采样等；目标平台部署说明见 `cas/README.md`。
 
 ## 设计约定

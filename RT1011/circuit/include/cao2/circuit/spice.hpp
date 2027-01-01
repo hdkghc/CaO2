@@ -108,6 +108,11 @@ struct Netlist {
 /// Parse a SPICE-style deck. On failure ok=false with errorLine/error set.
 Netlist parseNetlist(const std::string& text);
 
+/// Parse one SPICE value with an optional engineering suffix ("4.7k", "1u",
+/// "2.2meg"; trailing unit letters ignored). Returns false when malformed or
+/// not finite; `out` is untouched on failure.
+bool parseSpiceNumber(const std::string& token, double& out);
+
 struct DcPoint {
     double sweepValue = 0.0;
     std::vector<double> nodeVoltages;      ///< size nodeCount()+1, [0] = 0
@@ -133,6 +138,12 @@ struct SpiceResult {
 
 /// Run every analysis directive present in the netlist (default: .op).
 SpiceResult runNetlist(const Netlist& netlist);
+
+/// Step plan for the `.tran` directive: number of equal steps over
+/// [0, tranStop] and the adjusted step dt (tranStop / steps). Returns false
+/// with `error` set when the netlist has no `.tran` directive, its time
+/// limits are invalid, or the step count exceeds the simulator limit.
+bool transientPlan(const Netlist& netlist, int& steps, double& dt, std::string& error);
 
 /// Convenience: parse text and run the netlist.
 SpiceResult runSpice(const std::string& text);

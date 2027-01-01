@@ -378,5 +378,296 @@ std::string circuitExample(int index) {
     return kCircuitExamples[index].netlist;
 }
 
+// ---- real-time (incremental) circuit runner ----
+
+struct CircuitLive::Impl {
+    cao2::circuit::spice::Netlist net;
+    cao2::circuit::TransientSession session;
+    bool loaded = false;
+    bool failed = false;
+    std::string error;
+    int totalSteps = 0;
+    double dt = 0.0;
+    double stop = 0.0;
+    int nodeCount = 0;
+    int elementCount = 0;
+    double accumulator = 0.0;  ///< unspent wall-clock-scaled circuit time (s)
+    std::vector<std::string> names;
+    std::vector<std::vector<double>> traces;  ///< [channel][step]
+    std::vector<double> times;
+    std::vector<int> tunableIndex;            ///< element index per tunable
+    std::vector<std::string> tunableLabels;
+    std::vector<double> tunableValues;
+    std::vector<double> markers;              ///< simulated times of value changes
+    std::vector<cao2::circuit::ElementState> lastStates;  ///< latest element V/I/P
+
+    bool finished() const {
+        return loaded && session.valid() && session.step() >= totalSteps;
+    }
+
+    void record() {
+        const std::vector<double>& nv = session.nodeVoltages();
+        const std::vector<cao2::circuit::ElementState>& es = session.elementStates();
+        int ch = 0;
+        for (int n = 1; n <= nodeCount; ++n) {
+            traces[ch++].push_back(n < static_cast<int>(nv.size()) ? nv[n] : 0.0);
+        }
+        for (int i = 0; i < elementCount; ++i) {
+            traces[ch++].push_back(i < static_cast<int>(es.size()) ? es[i].current : 0.0);
+        }
+        times.push_back(session.time());
+        lastStates = es;
+    }
+};
+
+CircuitLive::CircuitLive() : impl_(new Impl()) {}
+CircuitLive::~CircuitLive() = default;
+
+bool CircuitLive::load(const std::string& netlistText) {
+    using namespace cao2::circuit;
+    using namespace cao2::circuit::spice;
+    Impl& d = *impl_;
+    d = Impl{};
+    const Netlist net = parseNetlist(netlistText);
+    if (!net.ok) {
+        d.error = "解析错误 (第 " + std::to_string(net.errorLine) + " 行): " + net.error;
+        return false;
+    }
+    if (!net.hasTran) {
+        d.error = "实时仿真需要 .tran step stop 指令";
+        return false;
+    }
+    int steps = 0;
+    double dt = 0.0;
+    std::string planError;
+    if (!transientPlan(net, steps, dt, planError)) {
+        d.error = "仿真错误: " + planError;
+        return false;
+    }
+    std::vector<Element> elems;
+    elems.reserve(net.elements.size());
+    for (const SpiceElement& se : net.elements) elems.push_back(se.element);
+    const int nodeCount = net.nodeCount();
+    if (!d.session.configure(elems, nodeCount, dt, IntegrationMethod::Trapezoidal)) {
+        d.error = "仿真错误: 电路无效，无法求解";
+        return false;
+    }
+    d.net = net;
+    d.nodeCount = nodeCount;
+    d.elementCount = static_cast<int>(elems.size());
+    d.totalSteps = steps;
+    d.dt = dt;
+    d.stop = net.tranStop;
+    d.names.reserve(static_cast<std::size_t>(d.nodeCount + d.elementCount));
+    for (int n = 1; n <= nodeCount; ++n) d.names.push_back("V(" + net.nodes[static_cast<std::size_t>(n)] + ")");
+    for (const SpiceElement& se : net.elements) d.names.push_back("I(" + se.name + ")");
+    // runtime-tunable elements: R/C/L and DC-only sources
+    for (int i = 0; i < d.elementCount; ++i) {
+        const Element& el = net.elements[static_cast<std::size_t>(i)].element;
+        const char* unit = nullptr;
+        switch (el.type) {
+        case ElementType::Resistor: unit = "Ω"; break;
+        case ElementType::Capacitor: unit = "F"; break;
+        case ElementType::Inductor: unit = "H"; break;
+        case ElementType::VoltageSource:
+            if (el.waveform == Waveform::Dc) unit = "V";
+            break;
+        case ElementType::CurrentSource:
+            if (el.waveform == Waveform::Dc) unit = "A";
+            break;
+        default: break;
+        }
+        if (!unit) continue;
+        std::string name = net.elements[static_cast<std::size_t>(i)].name;
+        for (char& c : name) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        d.tunableIndex.push_back(i);
+        d.tunableLabels.push_back(name + " (" + unit + ")");
+        d.tunableValues.push_back(el.value);
+    }
+    d.traces.assign(d.names.size(), std::vector<double>());
+    const std::size_t reserveCount =
+        static_cast<std::size_t>(steps) + 1 < 256 ? static_cast<std::size_t>(steps) + 1 : 256;
+    for (auto& t : d.traces) t.reserve(reserveCount);
+    d.times.reserve(reserveCount);
+    d.loaded = true;
+    d.failed = false;
+    d.record();
+    return true;
+}
+
+bool CircuitLive::loaded() const { return impl_->loaded; }
+const std::string& CircuitLive::error() const { return impl_->error; }
+
+bool CircuitLive::step() {
+    Impl& d = *impl_;
+    if (!d.loaded || d.failed || d.finished()) return false;
+    if (!d.session.advance()) {
+        d.failed = true;
+        d.error = "仿真错误: 瞬态求解失败";
+        return false;
+    }
+    d.record();
+    return true;
+}
+
+int CircuitLive::advance(int maxSteps) {
+    int done = 0;
+    while (done < maxSteps && step()) ++done;
+    return done;
+}
+
+int CircuitLive::advanceRealtime(double elapsedWallSeconds, double speed, int maxSteps) {
+    Impl& d = *impl_;
+    if (!d.loaded || d.failed || d.finished()) return 0;
+    if (!(elapsedWallSeconds > 0.0) || !(speed > 0.0) || maxSteps <= 0) return 0;
+    d.accumulator += elapsedWallSeconds * speed;
+    const double ready = std::floor(d.accumulator / d.dt + 1e-9);
+    if (!(ready >= 1.0)) return 0;
+    const int remaining = d.totalSteps - d.session.step();
+    int want = remaining;
+    if (ready < static_cast<double>(want)) want = static_cast<int>(ready);
+    if (want > maxSteps) want = maxSteps;
+    if (want <= 0) return 0;
+    const int done = advance(want);
+    d.accumulator -= static_cast<double>(done) * d.dt;
+    const double cap = d.dt * static_cast<double>(maxSteps);
+    if (d.accumulator > cap) d.accumulator = cap;
+    if (d.accumulator < 0.0 || d.finished()) d.accumulator = 0.0;
+    return done;
+}
+
+void CircuitLive::reset() {
+    Impl& d = *impl_;
+    if (!d.loaded) return;
+    d.session.reset();
+    d.failed = false;
+    d.accumulator = 0.0;
+    d.error.clear();
+    d.markers.clear();
+    for (auto& t : d.traces) t.clear();
+    d.times.clear();
+    d.record();
+}
+
+bool CircuitLive::failed() const { return impl_->failed; }
+bool CircuitLive::finished() const { return impl_->finished(); }
+double CircuitLive::dt() const { return impl_->dt; }
+double CircuitLive::stopTime() const { return impl_->stop; }
+double CircuitLive::time() const { return impl_->times.empty() ? 0.0 : impl_->times.back(); }
+int CircuitLive::nodeCount() const { return impl_->nodeCount; }
+int CircuitLive::elementCount() const { return impl_->elementCount; }
+int CircuitLive::stepCount() const { return impl_->session.step(); }
+int CircuitLive::totalSteps() const { return impl_->totalSteps; }
+
+int CircuitLive::channelCount() const { return static_cast<int>(impl_->names.size()); }
+
+std::string CircuitLive::channelName(int channel) const {
+    const Impl& d = *impl_;
+    if (channel < 0 || channel >= static_cast<int>(d.names.size())) return std::string();
+    return d.names[static_cast<std::size_t>(channel)];
+}
+
+const std::vector<double>& CircuitLive::channelTrace(int channel) const {
+    static const std::vector<double> kEmpty;
+    const Impl& d = *impl_;
+    if (channel < 0 || channel >= static_cast<int>(d.traces.size())) return kEmpty;
+    return d.traces[static_cast<std::size_t>(channel)];
+}
+
+const std::vector<double>& CircuitLive::timeTrace() const { return impl_->times; }
+
+std::string CircuitLive::channelSummary(int channel) const {
+    const Impl& d = *impl_;
+    if (channel < 0 || channel >= static_cast<int>(d.traces.size())) return std::string();
+    const std::vector<double>& t = d.traces[static_cast<std::size_t>(channel)];
+    if (t.empty()) return d.names[static_cast<std::size_t>(channel)] + " = -";
+    const char* unit = channel < d.nodeCount ? " V" : " A";
+    return d.names[static_cast<std::size_t>(channel)] + " = " + fmt(t.back()) + unit;
+}
+
+std::string CircuitLive::status() const {
+    const Impl& d = *impl_;
+    if (!d.loaded) return d.error.empty() ? "未加载" : d.error;
+    if (d.failed) return d.error;
+    std::ostringstream os;
+    os << "t = " << fmt(d.times.empty() ? 0.0 : d.times.back()) << " s / " << fmt(d.stop)
+       << " s  (" << d.session.step() << "/" << d.totalSteps << " 步)";
+    if (d.finished()) os << "  已完成";
+    return os.str();
+}
+
+int CircuitLive::tunableCount() const { return static_cast<int>(impl_->tunableIndex.size()); }
+
+std::string CircuitLive::tunableLabel(int index) const {
+    const Impl& d = *impl_;
+    if (index < 0 || index >= static_cast<int>(d.tunableLabels.size())) return std::string();
+    return d.tunableLabels[static_cast<std::size_t>(index)];
+}
+
+double CircuitLive::tunableValue(int index) const {
+    const Impl& d = *impl_;
+    if (index < 0 || index >= static_cast<int>(d.tunableValues.size())) return 0.0;
+    return d.tunableValues[static_cast<std::size_t>(index)];
+}
+
+bool CircuitLive::setElementValue(int elementIndex, double value) {
+    Impl& d = *impl_;
+    if (!d.loaded || d.failed || d.finished()) return false;
+    if (elementIndex < 0 || elementIndex >= d.elementCount) return false;
+    if (!d.session.setElementValue(elementIndex, value)) return false;
+    for (std::size_t t = 0; t < d.tunableIndex.size(); ++t) {
+        if (d.tunableIndex[t] == elementIndex) d.tunableValues[t] = value;
+    }
+    d.markers.push_back(d.times.empty() ? 0.0 : d.times.back());
+    return true;
+}
+
+bool CircuitLive::setTunableValue(int index, double value) {
+    Impl& d = *impl_;
+    if (index < 0 || index >= static_cast<int>(d.tunableIndex.size())) return false;
+    return setElementValue(d.tunableIndex[static_cast<std::size_t>(index)], value);
+}
+
+std::vector<double> CircuitLive::markers() const { return impl_->markers; }
+
+bool CircuitLive::elementState(int elementIndex, double& voltage, double& current,
+                               double& power) const {
+    const Impl& d = *impl_;
+    if (elementIndex < 0 || elementIndex >= static_cast<int>(d.lastStates.size())) return false;
+    const cao2::circuit::ElementState& st = d.lastStates[static_cast<std::size_t>(elementIndex)];
+    voltage = st.voltage;
+    current = st.current;
+    power = st.power;
+    return true;
+}
+
+int CircuitLive::elementTerminalCurrents(int elementIndex, double out[3]) const {
+    const Impl& d = *impl_;
+    if (!out) return 0;
+    out[0] = out[1] = out[2] = 0.0;
+    if (elementIndex < 0 || elementIndex >= static_cast<int>(d.lastStates.size())) return 0;
+    const cao2::circuit::TerminalCurrents& tc =
+        d.lastStates[static_cast<std::size_t>(elementIndex)].terminalCurrents;
+    const int n = static_cast<int>(tc.size());
+    for (int k = 0; k < n && k < 3; ++k) out[k] = tc[static_cast<std::size_t>(k)];
+    return n;
+}
+
+bool CircuitLive::nodeVoltage(const std::string& name, double& out) const {
+    const Impl& d = *impl_;
+    if (!d.loaded) return false;
+    const int idx = d.net.findNode(name);
+    if (idx < 0) return false;
+    if (idx == 0) {
+        out = 0.0;
+        return true;
+    }
+    const std::size_t ch = static_cast<std::size_t>(idx - 1);
+    if (ch >= d.traces.size()) return false;
+    const std::vector<double>& tr = d.traces[ch];
+    out = tr.empty() ? 0.0 : tr.back();
+    return true;
+}
+
 } // namespace gui
 } // namespace cao2

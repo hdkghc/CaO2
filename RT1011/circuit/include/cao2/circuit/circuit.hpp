@@ -1,7 +1,7 @@
 /** @file include/cao2/circuit/circuit.hpp
  *  @brief Analog circuit simulation: scalar helpers, MNA DC/AC/transient solver
  *  @author hdkghc
- *  @version 0.4
+ *  @version 0.5
  *  Copyright (C) 2026 hdkghc (peitongxin@outlook.com)
 
     This program is free software: you can redistribute it and/or modify
@@ -382,6 +382,71 @@ struct TransientResult {
 TransientResult transientSolve(const std::vector<Element>& elements, int nodeCount,
                                double dt, int steps,
                                IntegrationMethod method = IntegrationMethod::Trapezoidal);
+
+/// Incremental transient simulation for real-time / interactive use.
+///
+/// Holds the companion-model history (capacitor voltages, inductor currents,
+/// switch states) so the caller can advance one time step at a time instead
+/// of running the whole time range in one batch. Results are identical to
+/// transientSolve for the same elements, dt, method and step index.
+/// Element values / waveforms may be changed between steps, and reset()
+/// restarts from t = 0.
+class TransientSession {
+public:
+    TransientSession() = default;
+    /// Configure the session (same validity rules as transientSolve:
+    /// dt > 0 and valid elements). Check valid() afterwards.
+    TransientSession(const std::vector<Element>& elements, int nodeCount, double dt,
+                     IntegrationMethod method = IntegrationMethod::Trapezoidal);
+
+    /// (Re)configure; returns valid(). Resets step count and all history.
+    bool configure(const std::vector<Element>& elements, int nodeCount, double dt,
+                   IntegrationMethod method = IntegrationMethod::Trapezoidal);
+
+    /// true when configured with a solvable circuit (dt > 0, valid elements)
+    bool valid() const { return valid_; }
+    double dt() const { return dt_; }
+    int step() const { return step_; }  ///< completed steps
+    double time() const;                ///< step() * dt()
+
+    /// Advance one time step. Returns false on a singular / unsolvable
+    /// circuit without changing the current state: step(), nodeVoltages()
+    /// and elementStates() stay at the last good step.
+    bool advance();
+
+    /// Node voltages at the current step (size nodeCount + 1, [0] = 0 V);
+    /// all zero before the first advance().
+    const std::vector<double>& nodeVoltages() const { return nodeVoltages_; }
+    /// Per-element V/I/P/terminal currents at the current step.
+    const std::vector<ElementState>& elementStates() const { return states_; }
+
+    /// Change one element's `value` at runtime (R/C/L or DC source value).
+    /// Rejected (false) for an invalid index or a value that would make the
+    /// circuit invalid (e.g. R <= 0). Companion history is kept.
+    bool setElementValue(int index, double value);
+    /// Replace one whole element at runtime (e.g. a new source waveform).
+    /// Rejected (false) for an invalid index / element; changing the type
+    /// clears that element's companion history.
+    bool setElement(int index, const Element& e);
+
+    /// Restart from t = 0 with zero initial state, keeping the current
+    /// elements (including runtime edits) and configuration.
+    void reset();
+
+private:
+    std::vector<Element> elements_;
+    int nodeCount_ = 0;
+    double dt_ = 0.0;
+    IntegrationMethod method_ = IntegrationMethod::Trapezoidal;
+    int step_ = 0;
+    bool valid_ = false;
+    std::vector<double> sV_;  ///< per-element companion history voltage
+    std::vector<double> sI_;  ///< per-element companion history current
+    std::vector<char> sw_;    ///< per-element switch state
+    std::vector<double> prevV_;  ///< node voltages at the previous step (Newton guess)
+    std::vector<double> nodeVoltages_;
+    std::vector<ElementState> states_;
+};
 
 struct TheveninResult {
     bool ok = false;

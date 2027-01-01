@@ -1,5 +1,5 @@
 # digital compute module — basic digital circuits (gates, adders, sequential, QM)
-add_library(cao2_digital STATIC src/digital.cpp)
+add_library(cao2_digital STATIC src/digital.cpp src/simulator.cpp)
 target_include_directories(cao2_digital PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
 target_compile_options(cao2_digital PRIVATE -Wall -Wextra)
 

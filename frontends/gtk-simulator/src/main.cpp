@@ -22,16 +22,23 @@
 #include <gtk/gtk.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <fstream>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "backend.hpp"
+#include "cao2/circuit/spice.hpp"
 #include "cao2/plotting/plotting.hpp"
+#include "digital_schematic.hpp"
+#include "digital_view.hpp"
+#include "schematic.hpp"
+#include "schematic_view.hpp"
 
 using cao2::gui::describeDistribution;
 using cao2::gui::describeGate;
@@ -332,18 +339,393 @@ void onPlotExport(GtkWidget* parent, gpointer /*data*/) {
 GtkWidget* g_circuitNetlist = nullptr;
 GtkWidget* g_circuitOutput = nullptr;
 GtkWidget* g_circuitExample = nullptr;
+GtkWidget* g_circuitStatus = nullptr;
+GtkWidget* g_circuitCanvas = nullptr;
+GtkWidget* g_circuitChannel = nullptr;
+GtkWidget* g_circuitSpeed = nullptr;
+GtkWidget* g_circuitTunable = nullptr;
+GtkWidget* g_circuitTunableValue = nullptr;
+
+cao2::gui::CircuitLive* g_live = nullptr;
+guint g_liveTimer = 0;
+gint64 g_liveLastUs = 0;
+std::string g_liveMessage;
+
+// interactive circuit-diagram page (shares this file's capture scripting)
+constexpr int kSchematicTab = 3;
+std::unique_ptr<cao2::gui::SchematicPage> g_schematicPage;
+constexpr int kDigitalTab = 4;
+std::unique_ptr<cao2::gui::DigitalPage> g_digitalPage;
+
+void stopLiveTimer() {
+    if (g_liveTimer != 0) {
+        g_source_remove(g_liveTimer);
+        g_liveTimer = 0;
+    }
+}
 
 void onCircuitRun(GtkWidget* /*w*/, gpointer /*data*/) {
     setText(g_circuitOutput, runCircuit(getText(g_circuitNetlist)));
 }
 
 void onCircuitLoadExample(GtkWidget* /*w*/, gpointer /*data*/) {
+    stopLiveTimer();
     const int idx = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitExample));
     const std::string text = cao2::gui::circuitExample(idx);
     if (!text.empty()) {
         setText(g_circuitNetlist, text);
         setText(g_circuitOutput, "");
     }
+}
+
+double liveSpeedFactor() {
+    const int idx = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitSpeed));
+    // circuit time per wall-clock second; millisecond-scale circuits need slow
+    // motion (0.001x = 1 ms of circuit time per second) to be watchable
+    static const double kFactors[] = {0.001, 0.01, 0.1, 1.0, 10.0, 100.0, 1000.0};
+    if (idx < 0 || idx >= static_cast<int>(sizeof(kFactors) / sizeof(kFactors[0]))) return 0.001;
+    return kFactors[idx];
+}
+
+void rebuildChannelCombo() {
+    if (!g_circuitChannel || !g_live) return;
+    const int prev = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitChannel));
+    GtkComboBoxText* combo = GTK_COMBO_BOX_TEXT(g_circuitChannel);
+    gtk_combo_box_text_remove_all(combo);
+    const int n = g_live->loaded() ? g_live->channelCount() : 0;
+    for (int i = 0; i < n; ++i) {
+        gtk_combo_box_text_append_text(combo, g_live->channelName(i).c_str());
+    }
+    if (n > 0) gtk_combo_box_set_active(GTK_COMBO_BOX(g_circuitChannel),
+                                        (prev >= 0 && prev < n) ? prev : 0);
+}
+
+std::string formatValue(double v) {
+    char buf[40];
+    std::snprintf(buf, sizeof(buf), "%.6g", v);
+    return std::string(buf);
+}
+
+void syncTunableEntry() {
+    if (!g_live || !g_circuitTunable || !g_circuitTunableValue) return;
+    const int i = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitTunable));
+    if (!g_live->loaded() || i < 0 || i >= g_live->tunableCount()) {
+        gtk_entry_set_text(GTK_ENTRY(g_circuitTunableValue), "");
+        return;
+    }
+    gtk_entry_set_text(GTK_ENTRY(g_circuitTunableValue),
+                       formatValue(g_live->tunableValue(i)).c_str());
+}
+
+void rebuildTunableCombo() {
+    if (!g_live || !g_circuitTunable) return;
+    GtkComboBoxText* combo = GTK_COMBO_BOX_TEXT(g_circuitTunable);
+    gtk_combo_box_text_remove_all(combo);
+    const int n = g_live->loaded() ? g_live->tunableCount() : 0;
+    for (int i = 0; i < n; ++i) {
+        gtk_combo_box_text_append_text(combo, g_live->tunableLabel(i).c_str());
+    }
+    if (n > 0) gtk_combo_box_set_active(GTK_COMBO_BOX(g_circuitTunable), 0);
+    syncTunableEntry();
+}
+
+void updateLiveStatus() {
+    if (!g_circuitStatus || !g_live) return;
+    std::string s = g_live->status();
+    const int ch = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitChannel));
+    if (g_live->loaded() && ch >= 0) {
+        const std::string sum = g_live->channelSummary(ch);
+        if (!sum.empty()) s += "    " + sum;
+    }
+    if (g_live->loaded() && !g_live->finished() && !g_live->failed() && g_liveTimer == 0 &&
+        g_live->stepCount() > 0) {
+        s += "  [已暂停]";
+    }
+    const int markerCount = static_cast<int>(g_live->markers().size());
+    if (markerCount > 0) s += "  [已调参 " + std::to_string(markerCount) + " 次]";
+    if (!g_liveMessage.empty()) s += "    " + g_liveMessage;
+    gtk_label_set_text(GTK_LABEL(g_circuitStatus), s.c_str());
+}
+
+gboolean onLiveTick(gpointer /*data*/) {
+    gint64 now = g_get_monotonic_time();
+    double elapsed = static_cast<double>(now - g_liveLastUs) / 1e6;
+    g_liveLastUs = now;
+    if (elapsed < 0.0) elapsed = 0.0;
+    if (elapsed > 0.25) elapsed = 0.25;  // ignore long stalls (debugger, window drag)
+    g_live->advanceRealtime(elapsed, liveSpeedFactor(), 4000);
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+    if (g_live->finished() || g_live->failed()) {
+        g_liveTimer = 0;
+        return G_SOURCE_REMOVE;
+    }
+    return G_SOURCE_CONTINUE;
+}
+
+void onLiveRun(GtkWidget* /*w*/, gpointer /*data*/) {
+    stopLiveTimer();
+    g_liveMessage.clear();
+    if (!g_live->load(getText(g_circuitNetlist))) {
+        rebuildChannelCombo();
+        rebuildTunableCombo();
+        updateLiveStatus();
+        if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+        return;
+    }
+    setText(g_circuitOutput, "");
+    rebuildChannelCombo();
+    rebuildTunableCombo();
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+    g_liveLastUs = g_get_monotonic_time();
+    g_liveTimer = g_timeout_add(33, onLiveTick, nullptr);
+}
+
+void onLivePause(GtkWidget* /*w*/, gpointer /*data*/) {
+    stopLiveTimer();
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+}
+
+void onLiveResume(GtkWidget* /*w*/, gpointer /*data*/) {
+    if (!g_live->loaded()) {
+        onLiveRun(nullptr, nullptr);
+        return;
+    }
+    if (g_liveTimer != 0 || g_live->finished() || g_live->failed()) {
+        updateLiveStatus();
+        return;
+    }
+    g_liveLastUs = g_get_monotonic_time();
+    g_liveTimer = g_timeout_add(33, onLiveTick, nullptr);
+    updateLiveStatus();
+}
+
+void onLiveStep(GtkWidget* /*w*/, gpointer /*data*/) {
+    stopLiveTimer();
+    g_liveMessage.clear();
+    if (!g_live->loaded()) {
+        if (!g_live->load(getText(g_circuitNetlist))) {
+            rebuildChannelCombo();
+            rebuildTunableCombo();
+            updateLiveStatus();
+            if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+            return;
+        }
+        rebuildChannelCombo();
+        rebuildTunableCombo();
+    }
+    g_live->step();
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+}
+
+void onLiveReset(GtkWidget* /*w*/, gpointer /*data*/) {
+    stopLiveTimer();
+    g_liveMessage.clear();
+    if (g_live->loaded()) g_live->reset();
+    syncTunableEntry();
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+}
+
+void onTunableChanged(GtkWidget* /*w*/, gpointer /*data*/) { syncTunableEntry(); }
+
+void onApplyTunable(GtkWidget* /*w*/, gpointer /*data*/) {
+    if (!g_live || !g_live->loaded()) {
+        g_liveMessage = "请先点击“实时运行”载入网表";
+        updateLiveStatus();
+        return;
+    }
+    if (g_live->finished() || g_live->failed()) {
+        g_liveMessage = "仿真已结束，请先“重置”再调参";
+        updateLiveStatus();
+        return;
+    }
+    const int i = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitTunable));
+    double v = 0.0;
+    if (i < 0 || !readDouble(g_circuitTunableValue, v)) {
+        g_liveMessage = "调参被拒绝：请输入有效数值";
+        updateLiveStatus();
+        return;
+    }
+    if (!g_live->setTunableValue(i, v)) {
+        g_liveMessage = "调参被拒绝：R/C/L 必须 > 0，源值须为有限数";
+        updateLiveStatus();
+        return;
+    }
+    g_liveMessage = "已改 " + g_live->tunableLabel(i) + " = " + formatValue(v) + "（作用于后续步）";
+    syncTunableEntry();
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+}
+
+void onLiveChannelChanged(GtkWidget* /*w*/, gpointer /*data*/) {
+    updateLiveStatus();
+    if (g_circuitCanvas) gtk_widget_queue_draw(g_circuitCanvas);
+}
+
+gboolean onCircuitDraw(GtkWidget* widget, cairo_t* cr, gpointer /*data*/) {
+    const int width = gtk_widget_get_allocated_width(widget);
+    const int height = gtk_widget_get_allocated_height(widget);
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_paint(cr);
+    cairo_set_font_size(cr, 12.0);
+    if (!g_live || !g_live->loaded() || g_live->channelCount() <= 0) {
+        cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
+        const char* hint = (g_live && !g_live->error().empty())
+                               ? g_live->error().c_str()
+                               : "输入带 .tran step stop 的网表，点击“实时运行”开始动态模拟";
+        cairo_move_to(cr, 12, height / 2.0);
+        cairo_show_text(cr, hint);
+        return FALSE;
+    }
+    const int ch = gtk_combo_box_get_active(GTK_COMBO_BOX(g_circuitChannel));
+    const std::vector<double>& trace = g_live->channelTrace(ch);
+    const std::vector<double>& times = g_live->timeTrace();
+    if (ch < 0 || trace.size() < 2) {
+        cairo_set_source_rgb(cr, 0.5, 0.5, 0.5);
+        cairo_move_to(cr, 12, height / 2.0);
+        cairo_show_text(cr, "t = 0，等待步进…");
+        return FALSE;
+    }
+    const double left = 64.0, right = 16.0, top = 14.0, bottom = 30.0;
+    const double pw = width - left - right, ph = height - top - bottom;
+    if (pw <= 10.0 || ph <= 10.0) return FALSE;
+
+    double xmin = 0.0;
+    double xmax = g_live->stopTime();
+    if (!(xmax > xmin)) xmax = times.back();
+    if (!(xmax > xmin)) xmax = 1.0;
+    double ymin = trace[0], ymax = trace[0];
+    for (double v : trace) {
+        ymin = std::min(ymin, v);
+        ymax = std::max(ymax, v);
+    }
+    double span = ymax - ymin;
+    if (!(span > 0.0)) span = std::max(1.0, std::fabs(ymax) * 0.1);
+    ymin -= span * 0.08;
+    ymax += span * 0.08;
+
+    auto px = [&](double t) { return left + (t - xmin) / (xmax - xmin) * pw; };
+    auto py = [&](double v) { return top + (ymax - v) / (ymax - ymin) * ph; };
+
+    // grid
+    cairo_set_line_width(cr, 1.0);
+    cairo_set_source_rgb(cr, 0.88, 0.88, 0.88);
+    const std::vector<double> xt = cao2::plotting::ticks(xmin, xmax, 6);
+    const std::vector<double> yt = cao2::plotting::ticks(ymin, ymax, 5);
+    for (double t : xt) {
+        cairo_move_to(cr, px(t), top);
+        cairo_line_to(cr, px(t), top + ph);
+    }
+    for (double v : yt) {
+        cairo_move_to(cr, left, py(v));
+        cairo_line_to(cr, left + pw, py(v));
+    }
+    cairo_stroke(cr);
+    cairo_set_source_rgb(cr, 0.25, 0.25, 0.25);
+    cairo_set_font_size(cr, 10.0);
+    for (double t : xt) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%.4g", t);
+        cairo_text_extents_t te;
+        cairo_text_extents(cr, buf, &te);
+        double lx = px(t) - te.width / 2.0;
+        if (lx + te.width > left + pw) lx = left + pw - te.width;
+        if (lx < left) lx = left;
+        cairo_move_to(cr, lx, top + ph + 14);
+        cairo_show_text(cr, buf);
+    }
+    for (double v : yt) {
+        char buf[32];
+        std::snprintf(buf, sizeof(buf), "%.4g", v);
+        cairo_move_to(cr, 4, py(v) + 3);
+        cairo_show_text(cr, buf);
+    }
+    cairo_set_font_size(cr, 11.0);
+    cairo_move_to(cr, left + 4, top + 12);
+    cairo_show_text(cr, g_live->channelName(ch).c_str());
+
+    // trace (polyline for short runs, per-column min/max envelope for long ones)
+    cairo_set_source_rgb(cr, 0.10, 0.45, 0.85);
+    cairo_set_line_width(cr, 1.6);
+    if (trace.size() <= 4000) {
+        cairo_move_to(cr, px(times[0]), py(trace[0]));
+        for (std::size_t k = 1; k < trace.size(); ++k) {
+            cairo_line_to(cr, px(times[k]), py(trace[k]));
+        }
+    } else {
+        const int cols = static_cast<int>(std::ceil(pw));
+        struct Bucket {
+            bool has = false;
+            double lo = 0.0;
+            double hi = 0.0;
+        };
+        std::vector<Bucket> buckets(static_cast<std::size_t>(cols) + 1);
+        for (std::size_t k = 0; k < trace.size(); ++k) {
+            const double frac = (times[k] - xmin) / (xmax - xmin);
+            int c = static_cast<int>(std::floor(frac * cols));
+            if (c < 0) c = 0;
+            if (c > cols) c = cols;
+            Bucket& b = buckets[static_cast<std::size_t>(c)];
+            if (!b.has) {
+                b.has = true;
+                b.lo = b.hi = trace[k];
+            } else {
+                b.lo = std::min(b.lo, trace[k]);
+                b.hi = std::max(b.hi, trace[k]);
+            }
+        }
+        bool started = false;
+        for (int c = 0; c <= cols; ++c) {
+            const Bucket& b = buckets[static_cast<std::size_t>(c)];
+            if (!b.has) continue;
+            const double x = left + static_cast<double>(c) / cols * pw;
+            if (!started) {
+                cairo_move_to(cr, x, py(b.hi));
+                started = true;
+            } else {
+                cairo_line_to(cr, x, py(b.hi));
+            }
+            cairo_line_to(cr, x, py(b.lo));
+        }
+    }
+    cairo_stroke(cr);
+
+    // parameter-change markers: dashed amber vertical lines at tuning times
+    const std::vector<double> marks = g_live->markers();
+    if (!marks.empty()) {
+        const double dash[] = {5.0, 4.0};
+        cairo_set_source_rgba(cr, 0.90, 0.52, 0.08, 0.95);
+        cairo_set_line_width(cr, 1.3);
+        cairo_set_dash(cr, dash, 2, 0.0);
+        for (double tm : marks) {
+            if (tm < xmin || tm > xmax) continue;
+            cairo_move_to(cr, px(tm), top);
+            cairo_line_to(cr, px(tm), top + ph);
+        }
+        cairo_stroke(cr);
+        cairo_set_dash(cr, nullptr, 0, 0.0);
+        cairo_set_font_size(cr, 10.0);
+        cairo_set_source_rgb(cr, 0.80, 0.42, 0.05);
+        for (double tm : marks) {
+            if (tm < xmin || tm > xmax) continue;
+            cairo_move_to(cr, px(tm) + 3, top + 10);
+            cairo_show_text(cr, "调参");
+        }
+    }
+
+    // playhead at the latest sample
+    const double xNow = px(times.back());
+    cairo_set_source_rgba(cr, 0.85, 0.25, 0.15, 0.8);
+    cairo_set_line_width(cr, 1.0);
+    cairo_set_dash(cr, nullptr, 0, 0.0);
+    cairo_move_to(cr, xNow, top);
+    cairo_line_to(cr, xNow, top + ph);
+    cairo_stroke(cr);
+    return FALSE;
 }
 
 // ---- Statistics tab ----
@@ -419,6 +801,171 @@ void onDigitalMin(GtkWidget* /*w*/, gpointer /*data*/) {
     appendLine(g_digOutput, "SOP (" + std::to_string(nVars) + " 变量): " + out + "\n");
 }
 
+// ---- offscreen capture (works on Wayland where no screenshot tool is needed) ----
+
+static std::string g_gateParamName;
+
+struct CaptureAction {
+    enum Kind { Pump, Step, Tune, Channel, Speed, Demo, Gate, GateParam };
+    Kind kind = Pump;
+    double a = 0.0;
+    double b = 0.0;
+};
+
+bool writeWidgetPng(GtkWidget* widget, const std::string& path) {
+    // The toplevel's own allocation can still be flagged "needs allocate" on
+    // Wayland even when it is mapped and its child is laid out; the content
+    // child (notebook) covers the whole client area and draws reliably.
+    GtkWidget* target = widget;
+    if (GTK_IS_WINDOW(widget)) {
+        GtkWidget* child = gtk_bin_get_child(GTK_BIN(widget));
+        if (child && gtk_widget_get_mapped(child)) target = child;
+    }
+    const int width = gtk_widget_get_allocated_width(target);
+    const int height = gtk_widget_get_allocated_height(target);
+    if (width <= 0 || height <= 0) return false;
+    // Re-apply the current allocation to settle the layout flags, then draw
+    GtkAllocation alloc;
+    gtk_widget_get_allocation(target, &alloc);
+    gtk_widget_size_allocate(target, &alloc);
+    cairo_surface_t* surface = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, width, height);
+    if (cairo_surface_status(surface) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(surface);
+        return false;
+    }
+    cairo_t* cr = cairo_create(surface);
+    gtk_widget_draw(target, cr);
+    cairo_destroy(cr);
+    const bool ok = cairo_surface_write_to_png(surface, path.c_str()) == CAIRO_STATUS_SUCCESS;
+    cairo_surface_destroy(surface);
+    return ok;
+}
+
+void pumpMainLoop(double seconds) {
+    const gint64 endUs = g_get_monotonic_time() + static_cast<gint64>(seconds * 1e6);
+    do {
+        // dispatch pending sources (Wayland configure/frame events arrive via
+        // the GLib context, not the GDK event queue), with a per-pass bound
+        for (int k = 0; k < 32; ++k) gtk_main_iteration_do(FALSE);
+        if (g_get_monotonic_time() < endUs) g_usleep(3000);
+    } while (g_get_monotonic_time() < endUs);
+}
+
+int runCapture(GtkWidget* notebook, GtkWidget* window, int tab,
+               const std::vector<CaptureAction>& actions, const std::string& path) {
+    if (tab >= 0) gtk_notebook_set_current_page(GTK_NOTEBOOK(notebook), tab);
+    pumpMainLoop(0.35);
+    const bool onSchematic =
+        g_schematicPage && gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)) == kSchematicTab;
+    const bool onDigital =
+        g_digitalPage && gtk_notebook_get_current_page(GTK_NOTEBOOK(notebook)) == kDigitalTab;
+    for (const CaptureAction& act : actions) {
+        if (act.kind == CaptureAction::Demo) {
+            if (onSchematic) {
+                g_schematicPage->loadDemo(static_cast<int>(act.a));
+                pumpMainLoop(0.08);
+            } else if (onDigital) {
+                g_digitalPage->loadDemo(static_cast<int>(act.a));
+                pumpMainLoop(0.08);
+            }
+            continue;
+        }
+        if (act.kind == CaptureAction::Gate) {
+            if (onSchematic) {
+                if (g_schematicPage->selectGateByIndex(static_cast<int>(act.a)))
+                    g_schematicPage->setSelectedGateModel(static_cast<int>(act.b));
+                pumpMainLoop(0.08);
+            }
+            continue;
+        }
+        if (act.kind == CaptureAction::GateParam) {
+            if (onSchematic) {
+                g_schematicPage->applyGateParam(g_gateParamName, act.a);
+                pumpMainLoop(0.08);
+            }
+            continue;
+        }
+        if (act.kind == CaptureAction::Pump) {
+            if (onSchematic) {
+                g_schematicPage->startLive();
+                pumpMainLoop(act.a);
+                g_schematicPage->pauseLive();
+                pumpMainLoop(0.05);
+            } else if (onDigital) {
+                g_digitalPage->startLive();
+                pumpMainLoop(act.a);
+                g_digitalPage->pauseLive();
+                pumpMainLoop(0.05);
+            } else {
+                if (g_circuitNetlist) {
+                    if (!g_live->loaded()) {
+                        onLiveRun(nullptr, nullptr);
+                    } else if (!g_live->finished() && !g_live->failed()) {
+                        onLiveResume(nullptr, nullptr);
+                    }
+                }
+                pumpMainLoop(act.a);
+                if (g_live && g_liveTimer != 0) onLivePause(nullptr, nullptr);
+            }
+        } else if (act.kind == CaptureAction::Step) {
+            if (onSchematic) {
+                const int n = act.a > 0 ? static_cast<int>(act.a) : 1;
+                g_schematicPage->advanceSteps(n);
+                pumpMainLoop(0.08);
+            } else if (onDigital) {
+                g_digitalPage->stepTicks(act.a > 0 ? static_cast<int>(act.a) : 1);
+                pumpMainLoop(0.08);
+            } else {
+                const int count = static_cast<int>(act.a);
+                for (int k = 0; k < count; ++k) onLiveStep(nullptr, nullptr);
+                pumpMainLoop(0.08);
+            }
+        } else if (act.kind == CaptureAction::Tune) {
+            if (onSchematic) {
+                if (g_schematicPage->selectComponentByIndex(static_cast<int>(act.a))) {
+                    g_schematicPage->startLive();
+                    g_schematicPage->applyValueFromEntry(act.b);
+                    pumpMainLoop(0.08);
+                    g_schematicPage->pauseLive();
+                }
+                pumpMainLoop(0.05);
+            } else if (onDigital) {
+                g_digitalPage->setSwitchByIndex(static_cast<int>(act.a), act.b != 0.0 ? 1 : 0);
+                pumpMainLoop(0.06);
+            } else if (g_circuitTunable && g_circuitTunableValue) {
+                gtk_combo_box_set_active(GTK_COMBO_BOX(g_circuitTunable),
+                                         static_cast<int>(act.a));
+                gtk_entry_set_text(GTK_ENTRY(g_circuitTunableValue), formatValue(act.b).c_str());
+                onApplyTunable(nullptr, nullptr);
+                pumpMainLoop(0.08);
+            }
+        } else if (act.kind == CaptureAction::Channel) {
+            if (!onSchematic && !onDigital && g_circuitChannel) {
+                gtk_combo_box_set_active(GTK_COMBO_BOX(g_circuitChannel),
+                                         static_cast<int>(act.a));
+                onLiveChannelChanged(nullptr, nullptr);
+                pumpMainLoop(0.05);
+            }
+        } else if (act.kind == CaptureAction::Speed) {
+            if (onSchematic) {
+                g_schematicPage->setSpeedIndex(static_cast<int>(act.a));
+                pumpMainLoop(0.05);
+            } else if (onDigital) {
+                g_digitalPage->setSpeedIndex(static_cast<int>(act.a));
+                pumpMainLoop(0.05);
+            } else if (g_circuitSpeed) {
+                gtk_combo_box_set_active(GTK_COMBO_BOX(g_circuitSpeed),
+                                         static_cast<int>(act.a));
+                pumpMainLoop(0.05);
+            }
+        }
+    }
+    pumpMainLoop(0.2);
+    const bool ok = writeWidgetPng(window, path);
+    if (!ok) std::fprintf(stderr, "capture failed: %s\n", path.c_str());
+    return ok ? 0 : 1;
+}
+
 // ---- headless self test ----
 
 int runSelfTest() {
@@ -449,14 +996,215 @@ int runSelfTest() {
     check(cao2::gui::circuitExample(99).empty(), "circuit example bounds");
     check(!cao2::plotting::sampleFunction("sin(x)", {-3.14, 3.14, -1, 1}, 32).empty(),
           "plotting sample");
+    {
+        using namespace cao2::gui;
+        Schematic sch = demoRcSchematic();
+        const SchematicNetlist nl = sch.toNetlist(1e-4, 1e-2);
+        check(nl.ok && nl.nodeCount == 2, "schematic netlist");
+        check(nl.nodeNames.size() == 3 && nl.nodeNames[1] == "n1" && nl.nodeNames[2] == "n2",
+              "schematic node names");
+        check(nl.componentElement.size() == 4 && nl.componentElement[1] == 1,
+              "schematic element map");
+        CircuitLive schLive;
+        check(schLive.load(nl.text), "schematic live load");
+        check(schLive.advance(100) == 100 && schLive.finished(), "schematic live run");
+        check(schLive.channelTrace(1).back() > 4.9, "schematic rc charge");
+        double sv = 0.0, si = 0.0, sp = 0.0;
+        check(schLive.elementState(1, sv, si, sp), "schematic element state");
+        Schematic noGnd;
+        noGnd.addComponent(SchematicComponent::Kind::Resistor, 2, 2, true, 1000.0);
+        check(!noGnd.toNetlist(1e-4, 1e-2).ok, "schematic needs ground");
+        double eng = 0.0;
+        check(cao2::circuit::spice::parseSpiceNumber("4.7k", eng) && eng == 4700.0,
+              "spice number");
+        // mixed-signal gate chip on the same schematic (CMOS + ideal models)
+        check(demoMixCount() == 2, "schematic mix count");
+        for (int mix = 0; mix < demoMixCount(); ++mix) {
+            Schematic schMix = demoMixSchematic(mix);
+            const SchematicNetlist nm = schMix.toNetlist(5e-6, 3e-3);
+            check(nm.ok && nm.gateNet.size() == 2 && schMix.gates().size() == 2,
+                  "schematic mix netlist");
+            CircuitLive ml;
+            check(ml.load(nm.text), "schematic mix live load");
+            check(ml.advance(150) == 150, "schematic mix live run");
+            double v1 = 0.0, v2 = 0.0;
+            const int out1 = nm.gateNet[0].pinNodes.back();
+            const int out2 = nm.gateNet[1].pinNodes.back();
+            check(ml.nodeVoltage(nm.nodeNames[out1], v1) && v1 > 4.2, "schematic mix u1 high");
+            check(ml.nodeVoltage(nm.nodeNames[out2], v2) && v2 < 0.05, "schematic mix u2 low");
+            std::vector<std::array<double, 3>> tc(static_cast<std::size_t>(ml.elementCount()),
+                                                  {0.0, 0.0, 0.0});
+            for (int e = 0; e < ml.elementCount(); ++e) {
+                double c[3] = {0.0, 0.0, 0.0};
+                ml.elementTerminalCurrents(e, c);
+                tc[static_cast<std::size_t>(e)] = {c[0], c[1], c[2]};
+            }
+            check(!schematicWireCurrents(schMix, nm, tc).empty(), "schematic mix wire flows");
+            ml.setElementValue(0, 5.0);
+            check(ml.advance(300) == 300, "schematic mix flip run");
+            check(ml.nodeVoltage(nm.nodeNames[out1], v1) && v1 < 0.3, "schematic mix flip u1 low");
+            check(ml.nodeVoltage(nm.nodeNames[out2], v2) && v2 > 4.5, "schematic mix flip u2 high");
+        }
+        // sequential IC demo: D flip-flop clock sequence (ideal model)
+        {
+            Schematic schSeq = demoSeqSchematic();
+            const SchematicNetlist ns = schSeq.toNetlist(5e-6, 3e-2);
+            check(ns.ok && ns.gateNet.size() == 1 && schSeq.gates().size() == 1 &&
+                      schSeq.components().size() == 11,
+                  "schematic seq netlist");
+            CircuitLive sl;
+            check(sl.load(ns.text), "schematic seq live load");
+            check(sl.advance(150) == 150, "schematic seq settle");
+            const int qn =
+                ns.gateNet[0].pinNodes[static_cast<std::size_t>(schSeq.gates()[0].mainOutPin())];
+            double q = -1.0;
+            check(sl.setElementValue(ns.componentElement[0], 0.0), "schematic seq D=0");
+            check(sl.setElementValue(ns.componentElement[2], 5.0), "schematic seq clk edge");
+            check(sl.advance(300) == 300, "schematic seq clock run");
+            check(sl.nodeVoltage(ns.nodeNames[qn], q) && q < 0.3, "schematic seq Q low");
+            check(sl.setElementValue(ns.componentElement[2], 0.0), "schematic seq clk low");
+            check(sl.advance(150) == 150, "schematic seq gap run");
+            check(sl.setElementValue(ns.componentElement[0], 5.0), "schematic seq D=5");
+            check(sl.advance(100) == 100, "schematic seq D run");
+            check(sl.setElementValue(ns.componentElement[2], 5.0), "schematic seq clk edge 2");
+            check(sl.advance(300) == 300, "schematic seq clock run 2");
+            check(sl.nodeVoltage(ns.nodeNames[qn], q) && q > 4.6, "schematic seq Q high");
+        }
+    }
+    {
+        using namespace cao2::gui;
+        DigitalSchematic adder = digitalDemo(0);
+        DigitalBuild ab = adder.build();
+        check(ab.ok && ab.nets.netCount == 4, "digital schematic nets");
+        check(ab.ok && ab.sim.elementCount() == 6, "digital schematic elements");
+        const int sumNet = ab.nets.pinNetOf(2, 2);
+        const int carryNet = ab.nets.pinNetOf(3, 2);
+        check(ab.sim.netValue(sumNet) == 0 && ab.sim.netValue(carryNet) == 0,
+              "digital half adder idle");
+        DigitalSchematic divider = digitalDemo(1);
+        DigitalBuild vb = divider.build();
+        check(vb.ok && vb.nets.netCount == 3, "digital divider build");
+        const int qNet = vb.nets.pinNetOf(1, 2);
+        vb.sim.tick();
+        vb.sim.tick();
+        vb.sim.tick();
+        check(vb.sim.netValue(qNet) == 1, "digital divider toggles");
+        check(digitalDemoCount() == 2 &&
+                  std::string(DigitalSchematic::kindName(DigitalComponent::Kind::Xor)).find(
+                      "XOR") != std::string::npos,
+              "digital schematic labels");
+    }
+    {
+        cao2::gui::CircuitLive live;
+        check(!live.loaded(), "live not loaded");
+        check(!live.load("R1 a 0 1k\n.op\n.end\n"), "live needs .tran");
+        check(!live.error().empty(), "live error text");
+        const std::string rc =
+            "V1 in 0 PULSE(0 5 0 1u 1u 10m 20m)\nR1 in out 1k\nC1 out 0 1u\n.tran 0.2m 2m\n.end\n";
+        check(live.load(rc), "live load");
+        check(live.totalSteps() == 10, "live total steps");
+        check(live.channelCount() == 5, "live channels");
+        check(live.channelName(2) == "I(v1)", "live channel name v1");
+        check(live.channelName(3) == "I(r1)", "live channel name r1");
+        check(live.step(), "live step");
+        check(live.stepCount() == 1, "live step count");
+        check(live.channelTrace(1).size() == 2, "live trace size");
+        check(live.tunableCount() == 2, "live tunable count");
+        check(live.tunableLabel(0) == "R1 (Ω)", "live tunable label");
+        check(live.tunableValue(0) == 1000.0, "live tunable value");
+        check(!live.setTunableValue(0, 0.0), "live tunable rejects R<=0");
+        check(live.setTunableValue(0, 2000.0), "live tunable set");
+        check(live.markers().size() == 1, "live marker recorded");
+        check(live.advanceRealtime(live.dt(), 1.0, 100) == 1, "live realtime pacing");
+        live.reset();
+        check(live.stepCount() == 0 && live.channelTrace(1).size() == 1, "live reset");
+        check(live.markers().empty(), "live reset clears markers");
+        check(live.tunableValue(0) == 2000.0, "live reset keeps tuned value");
+        check(live.advance(100) == 10 && live.finished(), "live finish");
+        check(!live.step(), "live step past end");
+    }
     return fail == 0 ? 0 : 1;
 }
 
 } // namespace
 
 int main(int argc, char* argv[]) {
+    std::string capturePath;
+    int captureTab = -1;
+    std::vector<CaptureAction> captureActions;
     for (int i = 1; i < argc; ++i) {
-        if (std::strcmp(argv[i], "--selftest") == 0) return runSelfTest();
+        const char* a = argv[i];
+        if (std::strcmp(a, "--selftest") == 0) return runSelfTest();
+        if (std::strcmp(a, "--capture") == 0 && i + 1 < argc) {
+            capturePath = argv[++i];
+        } else if (std::strcmp(a, "--tab") == 0 && i + 1 < argc) {
+            captureTab = std::atoi(argv[++i]);
+        } else if (std::strcmp(a, "--live-seconds") == 0 && i + 1 < argc) {
+            CaptureAction act;
+            act.kind = CaptureAction::Pump;
+            act.a = std::atof(argv[++i]);
+            captureActions.push_back(act);
+        } else if (std::strcmp(a, "--step") == 0 && i + 1 < argc) {
+            CaptureAction act;
+            act.kind = CaptureAction::Step;
+            act.a = std::atof(argv[++i]);
+            captureActions.push_back(act);
+        } else if (std::strcmp(a, "--channel") == 0 && i + 1 < argc) {
+            CaptureAction act;
+            act.kind = CaptureAction::Channel;
+            act.a = std::atof(argv[++i]);
+            captureActions.push_back(act);
+        } else if (std::strcmp(a, "--speed") == 0 && i + 1 < argc) {
+            CaptureAction act;
+            act.kind = CaptureAction::Speed;
+            act.a = std::atof(argv[++i]);
+            captureActions.push_back(act);
+        } else if (std::strcmp(a, "--demo") == 0 && i + 1 < argc) {
+            CaptureAction act;
+            act.kind = CaptureAction::Demo;
+            act.a = std::atof(argv[++i]);
+            captureActions.push_back(act);
+        } else if (std::strcmp(a, "--gate-param") == 0 && i + 1 < argc) {
+            const char* spec = argv[++i];
+            char name[32] = {0};
+            double val = 0.0;
+            if (std::sscanf(spec, "%31[^:=]=%lf", name, &val) == 2) {
+                g_gateParamName = name;
+                CaptureAction act;
+                act.kind = CaptureAction::GateParam;
+                act.a = val;
+                captureActions.push_back(act);
+            } else {
+                std::fprintf(stderr, "ignoring invalid --gate-param spec: %s\n", spec);
+            }
+        } else if (std::strcmp(a, "--gate") == 0 && i + 1 < argc) {
+            const char* spec = argv[++i];
+            int idx = 0, model = 1;
+            if (std::sscanf(spec, "%d:%d", &idx, &model) == 2 ||
+                std::sscanf(spec, "%d=%d", &idx, &model) == 2) {
+                CaptureAction act;
+                act.kind = CaptureAction::Gate;
+                act.a = idx;
+                act.b = model;
+                captureActions.push_back(act);
+            } else {
+                std::fprintf(stderr, "ignoring invalid --gate spec: %s\n", spec);
+            }
+        } else if (std::strcmp(a, "--tune") == 0 && i + 1 < argc) {
+            const char* spec = argv[++i];
+            int idx = 0;
+            double val = 0.0;
+            if (std::sscanf(spec, "%d:%lf", &idx, &val) == 2 ||
+                std::sscanf(spec, "%d=%lf", &idx, &val) == 2) {
+                CaptureAction act;
+                act.kind = CaptureAction::Tune;
+                act.a = idx;
+                act.b = val;
+                captureActions.push_back(act);
+            } else {
+                std::fprintf(stderr, "ignoring invalid --tune spec: %s\n", spec);
+            }
+        }
     }
     gtk_init(&argc, &argv);
 
@@ -532,13 +1280,79 @@ int main(int argc, char* argv[]) {
         g_signal_connect(loadBtn, "clicked", G_CALLBACK(onCircuitLoadExample), nullptr);
         g_circuitExample = examples;
         gtk_box_pack_start(GTK_BOX(page), row({examples, loadBtn, run}), FALSE, FALSE, 0);
+
+        // real-time stepping controls
+        GtkWidget* liveRun = gtk_button_new_with_label("实时运行");
+        GtkWidget* livePause = gtk_button_new_with_label("暂停");
+        GtkWidget* liveResume = gtk_button_new_with_label("继续");
+        GtkWidget* liveStep = gtk_button_new_with_label("单步");
+        GtkWidget* liveReset = gtk_button_new_with_label("重置");
+        g_signal_connect(liveRun, "clicked", G_CALLBACK(onLiveRun), nullptr);
+        g_signal_connect(livePause, "clicked", G_CALLBACK(onLivePause), nullptr);
+        g_signal_connect(liveResume, "clicked", G_CALLBACK(onLiveResume), nullptr);
+        g_signal_connect(liveStep, "clicked", G_CALLBACK(onLiveStep), nullptr);
+        g_signal_connect(liveReset, "clicked", G_CALLBACK(onLiveReset), nullptr);
+        g_circuitChannel = gtk_combo_box_text_new();
+        g_signal_connect(g_circuitChannel, "changed", G_CALLBACK(onLiveChannelChanged), nullptr);
+        gtk_widget_set_size_request(g_circuitChannel, 110, -1);
+        g_circuitSpeed = gtk_combo_box_text_new();
+        const char* speeds[] = {"0.001x 慢放", "0.01x", "0.1x",
+                                "1x 实时",     "10x",   "100x", "1000x"};
+        for (const char* s : speeds) {
+            gtk_combo_box_text_append_text(GTK_COMBO_BOX_TEXT(g_circuitSpeed), s);
+        }
+        gtk_combo_box_set_active(GTK_COMBO_BOX(g_circuitSpeed), 0);
+        gtk_box_pack_start(GTK_BOX(page),
+                           row({liveRun, livePause, liveResume, liveStep, liveReset,
+                                gtk_label_new("通道:"), g_circuitChannel, gtk_label_new("速度:"),
+                                g_circuitSpeed}),
+                           FALSE, FALSE, 0);
+        // runtime parameter tuning row
+        g_circuitTunable = gtk_combo_box_text_new();
+        g_signal_connect(g_circuitTunable, "changed", G_CALLBACK(onTunableChanged), nullptr);
+        gtk_widget_set_size_request(g_circuitTunable, 120, -1);
+        g_circuitTunableValue = makeEntry("");
+        gtk_widget_set_hexpand(g_circuitTunableValue, FALSE);
+        gtk_widget_set_size_request(g_circuitTunableValue, 96, -1);
+        GtkWidget* applyTune = gtk_button_new_with_label("应用");
+        g_signal_connect(applyTune, "clicked", G_CALLBACK(onApplyTunable), nullptr);
+        g_signal_connect(g_circuitTunableValue, "activate", G_CALLBACK(onApplyTunable), nullptr);
+        GtkWidget* tuneHint = gtk_label_new("运行中可改 R/C/L 或直流源，作用于后续步");
+        gtk_label_set_xalign(GTK_LABEL(tuneHint), 0.0f);
+        gtk_box_pack_start(GTK_BOX(page),
+                           row({gtk_label_new("调参:"), g_circuitTunable, g_circuitTunableValue,
+                                applyTune, tuneHint}),
+                           FALSE, FALSE, 0);
+        g_circuitStatus = gtk_label_new("实时模式：输入带 .tran 指令的网表，点击“实时运行”");
+        gtk_label_set_xalign(GTK_LABEL(g_circuitStatus), 0.0f);
+        gtk_label_set_ellipsize(GTK_LABEL(g_circuitStatus), PANGO_ELLIPSIZE_END);
+        gtk_box_pack_start(GTK_BOX(page), g_circuitStatus, FALSE, FALSE, 0);
+        g_circuitCanvas = gtk_drawing_area_new();
+        gtk_widget_set_size_request(g_circuitCanvas, 400, 200);
+        gtk_widget_set_hexpand(g_circuitCanvas, TRUE);
+        g_signal_connect(g_circuitCanvas, "draw", G_CALLBACK(onCircuitDraw), nullptr);
+        gtk_box_pack_start(GTK_BOX(page), g_circuitCanvas, TRUE, TRUE, 0);
+
         GtkWidget* paned = gtk_paned_new(GTK_ORIENTATION_VERTICAL);
-        gtk_paned_pack1(GTK_PANED(paned), netlist, TRUE, TRUE);
+        gtk_paned_pack1(GTK_PANED(paned), netlist, TRUE, FALSE);
         g_circuitOutput = makeTextArea(FALSE, "");
-        gtk_paned_pack2(GTK_PANED(paned), g_circuitOutput, TRUE, TRUE);
+        gtk_widget_set_size_request(g_circuitOutput, -1, 80);
+        gtk_paned_pack2(GTK_PANED(paned), g_circuitOutput, FALSE, FALSE);
+        gtk_widget_set_size_request(paned, -1, 212);
         gtk_box_pack_start(GTK_BOX(page), paned, TRUE, TRUE, 0);
         g_circuitNetlist = netlist;
+        g_live = new cao2::gui::CircuitLive();
         addPage(nb, page, "电路 SPICE");
+    }
+    // ---- Schematic (interactive circuit diagram) ----
+    {
+        g_schematicPage.reset(new cao2::gui::SchematicPage());
+        addPage(nb, g_schematicPage->widget(), "电路图");
+    }
+    // ---- Digital circuit (KiCad-style logic schematic + simulator) ----
+    {
+        g_digitalPage.reset(new cao2::gui::DigitalPage());
+        addPage(nb, g_digitalPage->widget(), "数字电路");
     }
     // ---- Statistics ----
     {
@@ -606,6 +1420,20 @@ int main(int argc, char* argv[]) {
     }
 
     gtk_widget_show_all(window);
+    if (!capturePath.empty()) {
+        const int rc = runCapture(nb, window, captureTab, captureActions, capturePath);
+        stopLiveTimer();
+        g_digitalPage.reset();
+        g_schematicPage.reset();
+        delete g_live;
+        g_live = nullptr;
+        return rc;
+    }
     gtk_main();
+    stopLiveTimer();
+    g_digitalPage.reset();
+    g_schematicPage.reset();
+    delete g_live;
+    g_live = nullptr;
     return 0;
 }

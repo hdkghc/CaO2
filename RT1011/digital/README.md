@@ -48,6 +48,13 @@
 - `setInput` / `settle()`（零延迟组合逻辑不动点）/ `step()`（按 tick 推进并派发事件）
 - `netValue` / `netValues` / `hasPendingEvents` / `time` 查询完整节点状态
 
+**组件级仿真器 `DigitalSim`**（`include/cao2/digital/simulator.hpp`，GTK 数字电路页使用）
+
+- 三值逻辑（-1 悬空 / 0 / 1）：AND/NAND 0 支配、OR/NOR 1 支配、XOR/XNOR/NOT 传播未知；`evalLogicDevice` / `isLogicGate` 可单独调用
+- 器件 `LogicDevice`：`Switch`（`setSource` 改值）、`Clock`（每 `halfPeriod` 拍翻转、起始低）、`Not/And/Or/Nand/Nor/Xor/Xnor`（>=1 拍传输延迟）、`DFlipFlop`（输入 `{D, CLK}`、输出 `{Q, ~Q}`，上升沿触发，上电 Q=0）、`Led`（纯指示）
+- `addElement(LogicElementSpec)` 校验网络索引/引脚数/延迟/初值；`reset()` 全部网络置未知、驱动源与触发器初值并稳定；`tick()` 推进 1 拍（先更新时钟边沿再按时间/序号处理到期事件）；`settle(maxEvents)` 不推进时钟相位地排空事件队列（可检测振荡反馈，超限返回 false）
+- `netValue` / `time` / `pendingEventCount` 查询状态
+
 ## 构建与测试
 
 顶层构建自动加入 `cao2_digital` 与测试 `test_digital`：
@@ -59,5 +66,5 @@ ctest --test-dir build --output-on-failure
 
 ## 状态
 
-- 阶段：基础数字已实现（1 个主机测试套件，随顶层 ctest 运行）
+- 阶段：基础数字与组件级仿真器 `DigitalSim` 已实现（1 个主机测试套件，随顶层 ctest 运行）
 - 版权：GPLv3，hdkghc
